@@ -25,7 +25,11 @@ A lightweight, minimalist Windows 11 volume mixer flyout inspired by macOS Contr
   - Keeps MV3 service workers alive via a 20s ping/pong heartbeat and starts every newly opened tab at `100%` volume.
 - **Collapsible Lock-Screen Media Player (`▾` / `▴`)**: Hidden by default on every playable app (via Windows SMTC) and browser tab (via `navigator.mediaSession`). Expands to reveal album/video artwork, title, artist/channel, crisp vector `Prev / Play-Pause / Next` buttons, `LIVE` indicator for streams, and commit-on-release timeline scrubbing.
 - **Customizable Global Hotkeys & Autostart**: Built-in hotkey recorder for Toggle Mixer (default `Ctrl + Shift + V`), Master Mute, and Active Window Mute, plus silent `--tray` Windows autostart and desktop-scoped single-instance wakeup.
-- **Built-In Audio Device Profiles**: Configure your preferred Headphones / Speakers outputs and Headset / Desktop microphones directly in **Settings**, then switch profiles in one click or split-select **Output / Microphone** using `IPolicyConfig` with automatic startup profile restoration.
+- **Built-In Audio Device Profiles**: Configure your preferred Headphones / Speakers outputs and Headset / Desktop microphones directly in **Settings**, switch profiles in one click or split-select **Output / Microphone** using `IPolicyConfig` with automatic startup profile restoration.
+- **Music Everywhere (`♫`) Dual-Output Sync**: Built-in synchronized dual-speaker output (PC Speakers + Bluetooth Speaker simultaneously) redesigned in translucent Acrylic/macOS glassmorphism:
+  - Virtual Bus routing (`VB-Cable`, `AudioRelay`, `Steam Streaming Speakers`) or zero-bus `Direct Mirror` mode, with `SafetyBufferMs` jitter buffer and PI clock drift compensation.
+  - Independent `0–150%` per-speaker volume & mute, live stereo VU meters, `-200..+500 ms` delay offset slider with nudge buttons, metronome click test, and acoustic chirp microphone auto-calibration.
+  - Per-speaker profile memory (`SpeakerProfiles`), automatic WASAPI crash/exit audio recovery, global toggle hotkey (default `Ctrl + Alt + M`), and one-click migration from legacy `%AppData%\MusicEverywhere\config.json`.
 - **Low Resource Footprint**: Zero background UI polling timers when minimized to the tray.
 
 ---
@@ -95,8 +99,9 @@ dotnet publish VolumeMixer.App/VolumeMixer.App.csproj -c Release -r win-x64 -p:P
 
 | File | Purpose |
 | :--- | :--- |
-| `%LocalAppData%\VolumeMixer\settings.json` | Global hotkeys, backdrop mode (`Acrylic` / `Mica`), `RunAtStartup`, `WebSocketPort` (`49152`), and saved `AudioProfiles` (`HeadsetOutputId`, `SpeakerOutputId`, `HeadsetMicId`, `DesktopMicId`, `ActiveProfile`). |
+| `%LocalAppData%\VolumeMixer\settings.json` | Global hotkeys (`Ctrl+Shift+V` mixer, `Ctrl+Alt+M` Music Everywhere, mute binds), backdrop mode (`Acrylic` / `Mica`), `RunAtStartup`, `WebSocketPort` (`49152`), and saved `AudioProfiles`. |
 | `%LocalAppData%\VolumeMixer\volumes.json` | Saved per-application volume and mute states across sessions. |
+| `%LocalAppData%\VolumeMixer\sync.json` | Saved Music Everywhere dual-output device IDs, speaker delay/volume profiles, and crash-recovery state (auto-migrated from `%AppData%\MusicEverywhere\config.json` on first launch). |
 
 ---
 
@@ -107,11 +112,13 @@ dotnet publish VolumeMixer.App/VolumeMixer.App.csproj -c Release -r win-x64 -p:P
 ├── VolumeMixer.sln                      # Visual Studio / dotnet solution
 ├── VolumeMixer.App/                     # .NET 9 WPF desktop application
 │   ├── Assets/VolumeMixer.ico           # Multi-resolution application icon
+│   ├── Controls/                        # Translucent stereo VU meter control
 │   ├── Converters/                      # Pill fill width converter & commit-on-release drag behavior
 │   ├── Models/                          # Settings, audio session, and browser tab models
 │   ├── Services/                        # WASAPI, SMTC, WebSocket server, Win32, hotkeys, tray, bridge
+│   ├── Sync/                            # Music Everywhere dual-output WASAPI sync, PI buffer & calibrator
 │   ├── Themes/Styles.xaml               # Pill sliders, animated toggles, transport & seek styles
-│   └── Views/                           # Acrylic flyout window & lock-screen media drawer UI
+│   └── Views/                           # Acrylic flyout window, Sync tab & lock-screen media drawer UI
 └── VolumeMixer.Extension/               # Chromium Manifest V3 extension
     ├── manifest.json                    # Extension manifest (MAIN + ISOLATED world scripts)
     ├── page_bridge.js                   # Captures MediaSession metadata & action handlers

@@ -57,6 +57,11 @@ public sealed class AppSettings
 
     public HotkeyBinding MasterMuteHotkey { get; set; } = new();
     public HotkeyBinding ActiveWindowMuteHotkey { get; set; } = new();
+    public HotkeyBinding ToggleSyncHotkey { get; set; } = new()
+    {
+        Modifiers = 1 | 2, // Ctrl + Alt
+        VirtualKey = 0x4D  // M
+    };
 
     public string BackdropMode { get; set; } = "Acrylic"; // "Acrylic" or "Mica"
     public bool RunAtStartup { get; set; } = false;

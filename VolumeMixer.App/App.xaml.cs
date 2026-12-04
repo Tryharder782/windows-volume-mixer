@@ -1,6 +1,8 @@
 using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using VolumeMixer.Services;
+using VolumeMixer.Sync;
 using VolumeMixer.Views;
 
 namespace VolumeMixer;
@@ -18,6 +20,9 @@ public partial class App : System.Windows.Application
     private VolumeStoreService? _volumeStore;
     private AudioService? _audioService;
     private AudioDeviceService? _audioDevices;
+    private SyncStateService? _syncState;
+    private SyncDeviceManager? _syncDevices;
+    private AudioSyncEngine? _syncEngine;
     private TabWebSocketServer? _tabServer;
     private HotkeyService? _hotkeyService;
     private TrayService? _trayService;
@@ -41,15 +46,42 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+        SessionEnding += OnSessionEnding;
+
         _settingsService = new SettingsService();
         _volumeStore = new VolumeStoreService();
         _audioService = new AudioService(_volumeStore);
         _audioDevices = new AudioDeviceService(_settingsService);
         _audioDevices.RestoreProfileOnStartup();
+
+        _syncState = new SyncStateService();
+        _syncDevices = new SyncDeviceManager();
+        if (_syncState.Config.Recovery.WasSwitched)
+        {
+            _syncDevices.RestoreAudioRouting(
+                _syncState.Config.Recovery,
+                _syncState.Config.PcDeviceId,
+                out _,
+                out _);
+            _syncState.ClearRecoveryFlag();
+        }
+        _syncDevices.EnsureDefaultIsNotVirtual(_syncState.Config.PcDeviceId, out _);
+
+        _syncEngine = new AudioSyncEngine(_syncDevices, _syncState);
+
         _tabServer = new TabWebSocketServer(_settingsService.Current.WebSocketPort);
         _tabServer.Start();
 
-        _flyoutWindow = new FlyoutWindow(_audioService, _audioDevices, _tabServer, _settingsService);
+        _flyoutWindow = new FlyoutWindow(
+            _audioService,
+            _audioDevices,
+            _tabServer,
+            _settingsService,
+            _syncState,
+            _syncDevices,
+            _syncEngine);
 
         _hotkeyService = new HotkeyService();
         _hotkeyService.ApplySettings(_settingsService.Current);
@@ -60,18 +92,21 @@ public partial class App : System.Windows.Application
             int pid = Win32Interop.GetForegroundProcessId();
             _audioService.ToggleProcessMute(pid);
         };
+        _hotkeyService.ToggleSyncPressed += ToggleSyncFromOutside;
 
         _flyoutWindow.OnApplyHotkeys = () => _hotkeyService.ApplySettings(_settingsService.Current);
 
         _trayService = new TrayService();
         _trayService.ToggleRequested += () => _flyoutWindow.ToggleAnimated();
-        _trayService.SettingsRequested += () => _flyoutWindow.ShowAnimated(openSettings: true);
+        _trayService.SyncRequested += () => _flyoutWindow.ShowAnimated("Sync");
+        _trayService.ToggleSyncRequested += ToggleSyncFromOutside;
+        _trayService.SettingsRequested += () => _flyoutWindow.ShowAnimated("Settings");
         _trayService.ExitRequested += () => Shutdown();
 
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
         _showWaitHandle = ThreadPool.RegisterWaitForSingleObject(
             _showEvent,
-            (_, _) => Dispatcher.BeginInvoke(() => _flyoutWindow.ShowAnimated(openSettings: false)),
+            (_, _) => Dispatcher.BeginInvoke(() => _flyoutWindow.ShowAnimated("Mixer")),
             null,
             Timeout.Infinite,
             executeOnlyOnce: false);
@@ -79,17 +114,66 @@ public partial class App : System.Windows.Application
         bool startInTray = e.Args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
         if (!startInTray)
         {
-            _flyoutWindow.ShowAnimated(openSettings: false);
+            _flyoutWindow.ShowAnimated("Mixer");
         }
+    }
+
+    private void ToggleSyncFromOutside()
+    {
+        if (_flyoutWindow is null || _syncEngine is null) return;
+
+        bool wasRunning = _syncEngine.IsRunning;
+        bool ok = _flyoutWindow.ToggleSyncFromExternal(out string message);
+        if (!_flyoutWindow.IsVisible)
+        {
+            _trayService?.ShowBalloon(
+                "Music Everywhere",
+                message,
+                ok ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
+        }
+        else if (!wasRunning && !ok)
+        {
+            _flyoutWindow.ShowAnimated("Sync");
+        }
+    }
+
+    private void EmergencyStopSync()
+    {
+        try
+        {
+            _syncEngine?.Stop();
+        }
+        catch
+        {
+            // Ignore shutdown races during crash/logoff cleanup.
+        }
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        EmergencyStopSync();
+    }
+
+    private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        EmergencyStopSync();
+    }
+
+    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
+    {
+        EmergencyStopSync();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        EmergencyStopSync();
         _showWaitHandle?.Unregister(_showEvent);
         _showEvent?.Dispose();
         _trayService?.Dispose();
         _hotkeyService?.Dispose();
         _tabServer?.Dispose();
+        _syncEngine?.Dispose();
+        _syncDevices?.Dispose();
         _audioDevices?.Dispose();
         _audioService?.Dispose();
         _volumeStore?.Dispose();

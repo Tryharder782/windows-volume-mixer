@@ -10,6 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using VolumeMixer.Models;
 using VolumeMixer.Services;
+using VolumeMixer.Sync;
 using Button = System.Windows.Controls.Button;
 using Clipboard = System.Windows.Clipboard;
 using Color = System.Windows.Media.Color;
@@ -22,6 +23,9 @@ public partial class FlyoutWindow : Window
     private readonly AudioDeviceService _audioDevices;
     private readonly TabWebSocketServer _tabServer;
     private readonly SettingsService _settingsService;
+    private readonly SyncStateService _syncState;
+    private readonly SyncDeviceManager _syncDevices;
+    private readonly AudioSyncEngine _syncEngine;
     private readonly DispatcherTimer _refreshTimer;
 
     private readonly ObservableCollection<AudioSessionItem> _appSessions = new();
@@ -32,7 +36,7 @@ public partial class FlyoutWindow : Window
     private bool _suppressMasterEvents;
     private bool _suppressDeviceComboEvents;
     private bool _isClosingAnimated;
-    private bool _isShowingSettings;
+    private string _activeView = "Mixer";
     private string? _recordingTarget;
     private IDisposable? _outsideClickHook;
 
@@ -42,7 +46,10 @@ public partial class FlyoutWindow : Window
         AudioService audioService,
         AudioDeviceService audioDevices,
         TabWebSocketServer tabServer,
-        SettingsService settingsService)
+        SettingsService settingsService,
+        SyncStateService syncState,
+        SyncDeviceManager syncDevices,
+        AudioSyncEngine syncEngine)
     {
         InitializeComponent();
 
@@ -50,9 +57,13 @@ public partial class FlyoutWindow : Window
         _audioDevices = audioDevices;
         _tabServer = tabServer;
         _settingsService = settingsService;
+        _syncState = syncState;
+        _syncDevices = syncDevices;
+        _syncEngine = syncEngine;
 
         AppSessionsList.ItemsSource = _appSessions;
         BrowserTabsList.ItemsSource = _browserTabs;
+        InitializeSyncUi();
 
         _refreshTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -106,19 +117,16 @@ public partial class FlyoutWindow : Window
         }
         else
         {
-            ShowAnimated(openSettings: false);
+            ShowAnimated("Mixer");
         }
     }
 
-    public void ShowAnimated(bool openSettings = false)
+    public void ShowAnimated(string initialView = "Mixer")
     {
         _isClosingAnimated = false;
         UpdateWindowGeometry();
 
-        if (openSettings)
-            SwitchToSettings(animate: false);
-        else
-            SwitchToMixer(animate: false);
+        SwitchToView(initialView, animate: false);
 
         RefreshAudioState(lightweight: false);
         RefreshDevicesUi();
@@ -157,6 +165,7 @@ public partial class FlyoutWindow : Window
 
         _lastTickUtc = DateTime.UtcNow;
         _refreshTimer.Start();
+        UpdateSyncTelemetryTimerState();
     }
 
     public void HideAnimated()
@@ -165,6 +174,7 @@ public partial class FlyoutWindow : Window
         _isClosingAnimated = true;
         _recordingTarget = null;
         _refreshTimer.Stop();
+        _syncTelemetryTimer?.Stop();
         _outsideClickHook?.Dispose();
         _outsideClickHook = null;
 
@@ -207,7 +217,10 @@ public partial class FlyoutWindow : Window
         _suppressMasterEvents = true;
         try
         {
-            HeaderSubtitle.Text = _isShowingSettings ? "Горячие клавиши и система" : _audioService.DeviceName;
+            if (_activeView == "Mixer")
+            {
+                HeaderSubtitle.Text = _audioService.DeviceName;
+            }
             if (!MasterSlider.IsMouseCaptureWithin)
             {
                 MasterSlider.Value = _audioService.MasterVolume;
@@ -438,7 +451,12 @@ public partial class FlyoutWindow : Window
         HeadsetOutputCombo.IsDropDownOpen
         || SpeakerOutputCombo.IsDropDownOpen
         || HeadsetMicCombo.IsDropDownOpen
-        || DesktopMicCombo.IsDropDownOpen;
+        || DesktopMicCombo.IsDropDownOpen
+        || SyncPcCombo.IsDropDownOpen
+        || SyncBtCombo.IsDropDownOpen
+        || SyncMicCombo.IsDropDownOpen
+        || SyncBusCombo.IsDropDownOpen
+        || SyncSafetyCombo.IsDropDownOpen;
 
     private void RefreshDevicesUi()
     {
@@ -526,69 +544,80 @@ public partial class FlyoutWindow : Window
         }
     }
 
+    private void SyncNavBtn_Click(object sender, RoutedEventArgs e)
+    {
+        SwitchToView(_activeView == "Sync" ? "Mixer" : "Sync", animate: true);
+    }
+
     private void SettingsBtn_Click(object sender, RoutedEventArgs e)
     {
-        if (_isShowingSettings)
-            SwitchToMixer(animate: true);
-        else
-            SwitchToSettings(animate: true);
+        SwitchToView(_activeView == "Settings" ? "Mixer" : "Settings", animate: true);
     }
 
-    private void SwitchToSettings(bool animate)
+    private void SwitchToView(string targetView, bool animate)
     {
-        _isShowingSettings = true;
+        string previousView = _activeView;
+        _activeView = targetView;
         _recordingTarget = null;
-        HeaderTitle.Text = "Настройки";
-        HeaderSubtitle.Text = "Горячие клавиши и система";
-        SettingsBtnIcon.Text = "←";
-        SettingsBtn.ToolTip = "Назад к микшеру";
-        LoadSettingsUi();
 
-        MixerPanel.Visibility = Visibility.Collapsed;
-        SettingsPanel.Visibility = Visibility.Visible;
+        MixerPanel.Visibility = targetView == "Mixer" ? Visibility.Visible : Visibility.Collapsed;
+        SyncPanel.Visibility = targetView == "Sync" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPanel.Visibility = targetView == "Settings" ? Visibility.Visible : Visibility.Collapsed;
 
-        if (animate)
+        switch (targetView)
         {
+            case "Sync":
+                HeaderTitle.Text = "Music Everywhere";
+                HeaderSubtitle.Text = "Синхронизация ПК + Bluetooth";
+                SyncNavIcon.Text = "←";
+                SyncNavBtn.ToolTip = "Назад к микшеру";
+                SettingsBtnIcon.Text = "⚙";
+                SettingsBtn.ToolTip = "Настройки и бинды";
+                RefreshSyncDevices();
+                break;
+            case "Settings":
+                HeaderTitle.Text = "Настройки";
+                HeaderSubtitle.Text = "Горячие клавиши и система";
+                SyncNavIcon.Text = "♫";
+                SyncNavBtn.ToolTip = "Music Everywhere (две колонки сразу)";
+                SettingsBtnIcon.Text = "←";
+                SettingsBtn.ToolTip = "Назад к микшеру";
+                LoadSettingsUi();
+                break;
+            default:
+                HeaderTitle.Text = "Микшер громкости";
+                HeaderSubtitle.Text = _audioService.DeviceName;
+                SyncNavIcon.Text = "♫";
+                SyncNavBtn.ToolTip = "Music Everywhere (две колонки сразу)";
+                SettingsBtnIcon.Text = "⚙";
+                SettingsBtn.ToolTip = "Настройки и бинды";
+                break;
+        }
+
+        var (activeEl, activeSlide) = targetView switch
+        {
+            "Sync" => ((UIElement)SyncPanel, SyncSlide),
+            "Settings" => ((UIElement)SettingsPanel, SettingsSlide),
+            _ => ((UIElement)MixerPanel, MixerSlide)
+        };
+
+        if (animate && !string.Equals(previousView, targetView, StringComparison.Ordinal))
+        {
+            double fromX = targetView == "Mixer" ? -18 : 18;
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
             var dur = TimeSpan.FromMilliseconds(180);
-            SettingsPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
-            SettingsSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(18, 0, dur) { EasingFunction = ease });
+            activeEl.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
+            activeSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(fromX, 0, dur) { EasingFunction = ease });
         }
         else
         {
-            SettingsPanel.BeginAnimation(OpacityProperty, null);
-            SettingsSlide.BeginAnimation(TranslateTransform.XProperty, null);
-            SettingsPanel.Opacity = 1;
-            SettingsSlide.X = 0;
+            activeEl.BeginAnimation(OpacityProperty, null);
+            activeSlide.BeginAnimation(TranslateTransform.XProperty, null);
+            activeEl.Opacity = 1;
+            activeSlide.X = 0;
         }
-    }
 
-    private void SwitchToMixer(bool animate)
-    {
-        _isShowingSettings = false;
-        _recordingTarget = null;
-        HeaderTitle.Text = "Микшер громкости";
-        HeaderSubtitle.Text = _audioService.DeviceName;
-        SettingsBtnIcon.Text = "⚙";
-        SettingsBtn.ToolTip = "Настройки и бинды";
-
-        SettingsPanel.Visibility = Visibility.Collapsed;
-        MixerPanel.Visibility = Visibility.Visible;
-
-        if (animate)
-        {
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            var dur = TimeSpan.FromMilliseconds(180);
-            MixerPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = ease });
-            MixerSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-18, 0, dur) { EasingFunction = ease });
-        }
-        else
-        {
-            MixerPanel.BeginAnimation(OpacityProperty, null);
-            MixerSlide.BeginAnimation(TranslateTransform.XProperty, null);
-            MixerPanel.Opacity = 1;
-            MixerSlide.X = 0;
-        }
+        UpdateSyncTelemetryTimerState();
     }
 
     private void LoadSettingsUi()
@@ -597,6 +626,7 @@ public partial class FlyoutWindow : Window
         BindToggleBtn.Content = s.ToggleMixerHotkey.ToString();
         BindMasterMuteBtn.Content = s.MasterMuteHotkey.ToString();
         BindActiveMuteBtn.Content = s.ActiveWindowMuteHotkey.ToString();
+        BindSyncHotkeyBtn.Content = s.ToggleSyncHotkey.ToString();
         StartupSwitch.IsChecked = s.RunAtStartup;
 
         bool isAcrylic = !string.Equals(s.BackdropMode, "Mica", StringComparison.OrdinalIgnoreCase);
@@ -605,7 +635,7 @@ public partial class FlyoutWindow : Window
 
         CopyExtPathBtn.Content = "Копировать путь к расширению";
         UpdateExtensionStatus();
-        if (_isShowingSettings)
+        if (_activeView == "Settings")
         {
             LoadDeviceProfileCombos();
         }
@@ -708,6 +738,7 @@ public partial class FlyoutWindow : Window
         var s = _settingsService.Current;
         if (target == "MasterMute") s.MasterMuteHotkey = new HotkeyBinding();
         else if (target == "ActiveMute") s.ActiveWindowMuteHotkey = new HotkeyBinding();
+        else if (target == "ToggleSync") s.ToggleSyncHotkey = new HotkeyBinding();
 
         _settingsService.Save();
         OnApplyHotkeys?.Invoke();
@@ -811,6 +842,7 @@ public partial class FlyoutWindow : Window
                 case "Toggle": s.ToggleMixerHotkey = binding; break;
                 case "MasterMute": s.MasterMuteHotkey = binding; break;
                 case "ActiveMute": s.ActiveWindowMuteHotkey = binding; break;
+                case "ToggleSync": s.ToggleSyncHotkey = binding; break;
             }
 
             _recordingTarget = null;
@@ -834,6 +866,7 @@ public partial class FlyoutWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _refreshTimer.Stop();
+        DisposeSyncUi();
         _outsideClickHook?.Dispose();
         _outsideClickHook = null;
         base.OnClosed(e);

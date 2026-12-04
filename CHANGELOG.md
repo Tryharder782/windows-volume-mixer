@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Music Everywhere Integration (`♫` tab)**: Merged standalone dual-output WASAPI audio synchronization directly into `VolumeMixer.App` (single tray icon and process):
+  - Virtual Bus loopback capture (`VB-Cable`, `AudioRelay`, `Steam Streaming Speakers`), `Direct Mirror` mode, `SyncChannelBuffer` ring buffer with PI drift compensation, `0–150%` per-speaker gain, stereo Acrylic `VuMeterControl`, `-200..+500 ms` delay control with nudge buttons, metronome, and `AcousticCalibrator` microphone chirp auto-calibration.
+  - Per-Bluetooth-speaker delay/volume profile persistence (`%LocalAppData%\VolumeMixer\sync.json`) with one-time auto-migration from `%AppData%\MusicEverywhere\config.json`.
+  - Global **Toggle Sync** hotkey (default `Ctrl + Alt + M`), tray menu quick-toggle & balloon feedback, and automatic WASAPI recovery on startup/exit/unhandled exception.
+
 ## [1.0.0] - 2026-11-27
 
 ### Added

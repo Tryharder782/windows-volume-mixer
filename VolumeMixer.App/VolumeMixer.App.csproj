@@ -17,6 +17,7 @@
     <Description>Minimalist Windows 11 Acrylic/macOS-style volume mixer overlay with per-tab Chromium audio control, lock-screen media player, and built-in audio device profile switching.</Description>
     <RepositoryUrl>https://github.com/Tryharder782/windows-volume-mixer</RepositoryUrl>
     <PublishSingleFile>false</PublishSingleFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

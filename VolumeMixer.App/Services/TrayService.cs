@@ -15,6 +15,8 @@ public sealed class TrayService : IDisposable
     private readonly ContextMenuStrip _menu;
 
     public event Action? ToggleRequested;
+    public event Action? SyncRequested;
+    public event Action? ToggleSyncRequested;
     public event Action? SettingsRequested;
     public event Action? ExitRequested;
 
@@ -24,7 +26,9 @@ public sealed class TrayService : IDisposable
 
         _menu = new ContextMenuStrip();
         _menu.Items.Add("Открыть микшер", null, (_, _) => ToggleRequested?.Invoke());
-        _menu.Items.Add("Настройки биндов", null, (_, _) => SettingsRequested?.Invoke());
+        _menu.Items.Add("Синхронизация колонок (ME)", null, (_, _) => SyncRequested?.Invoke());
+        _menu.Items.Add("Старт / Стоп синхронизации", null, (_, _) => ToggleSyncRequested?.Invoke());
+        _menu.Items.Add("Настройки и бинды", null, (_, _) => SettingsRequested?.Invoke());
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Выход", null, (_, _) => ExitRequested?.Invoke());
 
@@ -84,6 +88,18 @@ public sealed class TrayService : IDisposable
         finally
         {
             DestroyIcon(hIcon);
+        }
+    }
+
+    public void ShowBalloon(string title, string text, ToolTipIcon icon = ToolTipIcon.Info, int timeoutMs = 2500)
+    {
+        try
+        {
+            _notifyIcon.ShowBalloonTip(timeoutMs, title, text, icon);
+        }
+        catch
+        {
+            // Ignore tray notification failures.
         }
     }
 

@@ -8,12 +8,14 @@ public sealed class HotkeyService : IDisposable
     private const int HotkeyToggleId = 1;
     private const int HotkeyMasterMuteId = 2;
     private const int HotkeyActiveWindowMuteId = 3;
+    private const int HotkeyToggleSyncId = 4;
 
     private readonly HwndSource _source;
 
     public event Action? ToggleMixerPressed;
     public event Action? MasterMutePressed;
     public event Action? ActiveWindowMutePressed;
+    public event Action? ToggleSyncPressed;
 
     public HotkeyService()
     {
@@ -59,6 +61,15 @@ public sealed class HotkeyService : IDisposable
                 settings.ActiveWindowMuteHotkey.VirtualKey);
         }
 
+        if (!settings.ToggleSyncHotkey.IsEmpty)
+        {
+            allOk &= Win32Interop.RegisterHotKey(
+                _source.Handle,
+                HotkeyToggleSyncId,
+                settings.ToggleSyncHotkey.Modifiers,
+                settings.ToggleSyncHotkey.VirtualKey);
+        }
+
         return allOk;
     }
 
@@ -68,6 +79,7 @@ public sealed class HotkeyService : IDisposable
         Win32Interop.UnregisterHotKey(_source.Handle, HotkeyToggleId);
         Win32Interop.UnregisterHotKey(_source.Handle, HotkeyMasterMuteId);
         Win32Interop.UnregisterHotKey(_source.Handle, HotkeyActiveWindowMuteId);
+        Win32Interop.UnregisterHotKey(_source.Handle, HotkeyToggleSyncId);
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -87,6 +99,10 @@ public sealed class HotkeyService : IDisposable
                     break;
                 case HotkeyActiveWindowMuteId:
                     ActiveWindowMutePressed?.Invoke();
+                    handled = true;
+                    break;
+                case HotkeyToggleSyncId:
+                    ToggleSyncPressed?.Invoke();
                     handled = true;
                     break;
             }
