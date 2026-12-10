@@ -14,6 +14,7 @@ public sealed class AudioDeviceService : IDisposable
 {
     private readonly SettingsService _settingsService;
     private readonly MMDeviceEnumerator _enumerator = new();
+    private readonly object _switchLock = new();
 
     public event Action? ProfileChanged;
 
@@ -42,7 +43,6 @@ public sealed class AudioDeviceService : IDisposable
     {
         get
         {
-            ResolveAllSlots(saveIfUpdated: false);
             string? defaultOut = GetDefaultEndpointId(DataFlow.Render);
             if (!string.IsNullOrWhiteSpace(defaultOut))
             {
@@ -102,11 +102,32 @@ public sealed class AudioDeviceService : IDisposable
     public List<AudioEndpointOption> GetAllOutputs() => EnumerateActiveEndpoints(DataFlow.Render);
     public List<AudioEndpointOption> GetAllInputs() => EnumerateActiveEndpoints(DataFlow.Capture);
 
+    public (List<AudioEndpointOption> Outputs, List<AudioEndpointOption> Inputs) ResolveAndGetAllEndpoints(bool saveIfUpdated = true)
+    {
+        lock (_switchLock)
+        {
+            var outputs = EnumerateActiveEndpoints(DataFlow.Render);
+            var inputs = EnumerateActiveEndpoints(DataFlow.Capture);
+            ResolveSlotsFromLists(outputs, inputs, saveIfUpdated);
+            return (outputs, inputs);
+        }
+    }
+
     public void ResolveAllSlots(bool saveIfUpdated = true)
     {
-        var outputs = EnumerateActiveEndpoints(DataFlow.Render);
-        var inputs = EnumerateActiveEndpoints(DataFlow.Capture);
+        lock (_switchLock)
+        {
+            var outputs = EnumerateActiveEndpoints(DataFlow.Render);
+            var inputs = EnumerateActiveEndpoints(DataFlow.Capture);
+            ResolveSlotsFromLists(outputs, inputs, saveIfUpdated);
+        }
+    }
 
+    private void ResolveSlotsFromLists(
+        List<AudioEndpointOption> outputs,
+        List<AudioEndpointOption> inputs,
+        bool saveIfUpdated)
+    {
         bool dirty = false;
 
         string? hsOutId = Profiles.HeadsetOutputId;
@@ -227,8 +248,6 @@ public sealed class AudioDeviceService : IDisposable
 
     public List<AudioEndpointOption> GetProfileOutputs()
     {
-        ResolveAllSlots(saveIfUpdated: true);
-
         var list = new List<AudioEndpointOption>(2);
         string? defaultId = GetDefaultEndpointId(DataFlow.Render);
 
@@ -257,8 +276,6 @@ public sealed class AudioDeviceService : IDisposable
 
     public List<AudioEndpointOption> GetProfileInputs()
     {
-        ResolveAllSlots(saveIfUpdated: true);
-
         var list = new List<AudioEndpointOption>(2);
         string? defaultId = GetDefaultEndpointId(DataFlow.Capture);
 
@@ -285,36 +302,61 @@ public sealed class AudioDeviceService : IDisposable
         return list;
     }
 
-    public bool SwitchToHeadset()
+    public bool SwitchToHeadset(bool notify = true)
     {
-        ResolveAllSlots(saveIfUpdated: true);
-        bool changed = ApplyProfile(Profiles.HeadsetOutputId, Profiles.HeadsetMicId);
-        if (changed)
+        bool changed;
+        lock (_switchLock)
         {
-            Profiles.ActiveProfile = "headset";
-            _settingsService.Save();
-            ProfileChanged?.Invoke();
+            changed = ApplyProfile(Profiles.HeadsetOutputId, Profiles.HeadsetMicId);
+            if (!changed && HasHeadsetProfile)
+            {
+                ResolveAllSlots(saveIfUpdated: true);
+                changed = ApplyProfile(Profiles.HeadsetOutputId, Profiles.HeadsetMicId);
+            }
+
+            if (changed)
+            {
+                Profiles.ActiveProfile = "headset";
+                _settingsService.Save();
+            }
         }
+
+        if (changed && notify) ProfileChanged?.Invoke();
         return changed;
     }
 
-    public bool SwitchToSpeakers()
+    public bool SwitchToSpeakers(bool notify = true)
     {
-        ResolveAllSlots(saveIfUpdated: true);
-        bool changed = ApplyProfile(Profiles.SpeakerOutputId, Profiles.DesktopMicId);
-        if (changed)
+        bool changed;
+        lock (_switchLock)
         {
-            Profiles.ActiveProfile = "speakers";
-            _settingsService.Save();
-            ProfileChanged?.Invoke();
+            changed = ApplyProfile(Profiles.SpeakerOutputId, Profiles.DesktopMicId);
+            if (!changed && HasSpeakersProfile)
+            {
+                ResolveAllSlots(saveIfUpdated: true);
+                changed = ApplyProfile(Profiles.SpeakerOutputId, Profiles.DesktopMicId);
+            }
+
+            if (changed)
+            {
+                Profiles.ActiveProfile = "speakers";
+                _settingsService.Save();
+            }
         }
+
+        if (changed && notify) ProfileChanged?.Invoke();
         return changed;
     }
 
-    public bool SetDefaultDevice(string deviceId)
+    public bool SetDefaultDevice(string deviceId, bool notify = true)
     {
-        bool ok = TrySetDefault(deviceId);
-        if (ok)
+        bool ok;
+        lock (_switchLock)
+        {
+            ok = TrySetDefault(deviceId);
+        }
+
+        if (ok && notify)
         {
             ProfileChanged?.Invoke();
         }

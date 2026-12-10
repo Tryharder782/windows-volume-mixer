@@ -16,6 +16,8 @@ public sealed class SettingsService
     };
 
     private readonly string _settingsPath;
+    private readonly object _saveLock = new();
+    private bool _lastAppliedStartup;
 
     public AppSettings Current { get; private set; }
 
@@ -27,6 +29,7 @@ public sealed class SettingsService
         Directory.CreateDirectory(dir);
         _settingsPath = Path.Combine(dir, "settings.json");
         Current = Load();
+        _lastAppliedStartup = Current.RunAtStartup;
         ApplyStartupSetting(Current.RunAtStartup);
     }
 
@@ -51,15 +54,33 @@ public sealed class SettingsService
 
     public void Save()
     {
-        try
+        string json;
+        bool startupChanged;
+        bool runAtStartup;
+
+        lock (_saveLock)
         {
-            var json = JsonSerializer.Serialize(Current, JsonOptions);
-            File.WriteAllText(_settingsPath, json);
-            ApplyStartupSetting(Current.RunAtStartup);
+            runAtStartup = Current.RunAtStartup;
+            startupChanged = runAtStartup != _lastAppliedStartup;
+            if (startupChanged)
+            {
+                _lastAppliedStartup = runAtStartup;
+            }
+
+            try
+            {
+                json = JsonSerializer.Serialize(Current, JsonOptions);
+                File.WriteAllText(_settingsPath, json);
+            }
+            catch
+            {
+                // Ignore write errors
+            }
         }
-        catch
+
+        if (startupChanged)
         {
-            // Ignore write errors
+            ApplyStartupSetting(runAtStartup);
         }
     }
 

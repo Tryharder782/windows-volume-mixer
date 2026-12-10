@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **USB Audio Endpoint Re-Enumeration Resilience**: Saved device profiles now store both endpoint IDs and friendly names (`HeadsetOutputName`, `SpeakerOutputName`, `HeadsetMicName`, `DesktopMicName`), automatically rebinding new Windows endpoint GUIDs after USB port swaps or driver updates.
 - **Settings Dropdown & Switching Fixes**: Prevented `WH_MOUSE_LL` outside-click hook from dismissing the flyout when selecting items inside `ComboBox` popups, fixed `PolicyConfigClient` RCW lifetime and `IPolicyConfigVista` fallback, and updated `MacComboBoxStyle` rendering.
 
+### Performance
+- **Stutter-Free Settings & Profile Switching**: Moved audio endpoint enumeration and `IPolicyConfig` default-endpoint switching onto background worker tasks with instant optimistic UI highlights, added cached/diffed `ComboBox` binding (`LoadDeviceProfileCombosAsync`) and fast `GetDefaultAudioEndpoint` lookups for `ActiveProfile` / `GetProfileOutputs` / `GetProfileInputs`, and stopped redundant Windows Registry writes inside `SettingsService.Save()`.
+
 ## [1.0.0] - 2026-11-27
 
 ### Added

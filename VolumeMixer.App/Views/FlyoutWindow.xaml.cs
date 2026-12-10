@@ -32,6 +32,18 @@ public partial class FlyoutWindow : Window
     private readonly ObservableCollection<BrowserTabItem> _browserTabs = new();
     private readonly HashSet<string> _expandedTrackKeys = new(StringComparer.OrdinalIgnoreCase);
 
+    private static readonly SolidColorBrush ProfileActiveBg = FreezeBrush(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush ProfileIdleBg = FreezeBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush BackdropActiveBg = FreezeBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush BackdropIdleBg = FreezeBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
+
+    private static SolidColorBrush FreezeBrush(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
     private DateTime _lastTickUtc = DateTime.UtcNow;
     private bool _suppressMasterEvents;
     private bool _suppressDeviceComboEvents;
@@ -41,6 +53,9 @@ public partial class FlyoutWindow : Window
     private IDisposable? _outsideClickHook;
     private int _openDropdownCount;
     private long _lastDropdownClosedTick;
+    private int _profileSwitchSerial;
+    private int _deviceCombosSerial;
+    private (List<AudioEndpointOption> Outputs, List<AudioEndpointOption> Inputs)? _cachedEndpointsSnapshot;
 
     public Func<bool>? OnApplyHotkeys { get; set; }
 
@@ -513,7 +528,7 @@ public partial class FlyoutWindow : Window
         || SyncBusCombo.IsDropDownOpen
         || SyncSafetyCombo.IsDropDownOpen;
 
-    private void RefreshDevicesUi()
+    private void RefreshDevicesUi(string? optimisticProfile = null)
     {
         bool hasProfiles = _audioDevices.HasAnyProfileConfigured;
         ProfileSwitchBar.Visibility = hasProfiles ? Visibility.Visible : Visibility.Collapsed;
@@ -521,9 +536,10 @@ public partial class FlyoutWindow : Window
         HeadsetProfileBtn.Visibility = _audioDevices.HasHeadsetProfile ? Visibility.Visible : Visibility.Collapsed;
         SpeakersProfileBtn.Visibility = _audioDevices.HasSpeakersProfile ? Visibility.Visible : Visibility.Collapsed;
 
-        bool isHeadset = string.Equals(_audioDevices.ActiveProfile, "headset", StringComparison.OrdinalIgnoreCase);
-        HeadsetProfileBtn.Background = new SolidColorBrush(isHeadset ? Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
-        SpeakersProfileBtn.Background = new SolidColorBrush(!isHeadset ? Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+        string active = optimisticProfile ?? _audioDevices.ActiveProfile;
+        bool isHeadset = string.Equals(active, "headset", StringComparison.OrdinalIgnoreCase);
+        HeadsetProfileBtn.Background = isHeadset ? ProfileActiveBg : ProfileIdleBg;
+        SpeakersProfileBtn.Background = !isHeadset ? ProfileActiveBg : ProfileIdleBg;
 
         if (DevicesDrawer.Visibility == Visibility.Visible)
         {
@@ -532,16 +548,26 @@ public partial class FlyoutWindow : Window
         }
     }
 
-    private void HeadsetProfileBtn_Click(object sender, RoutedEventArgs e)
+    private async void HeadsetProfileBtn_Click(object sender, RoutedEventArgs e)
     {
-        _audioDevices.SwitchToHeadset();
+        int serial = ++_profileSwitchSerial;
+        RefreshDevicesUi("headset");
+
+        await Task.Run(() => _audioDevices.SwitchToHeadset(notify: false));
+
+        if (serial != _profileSwitchSerial) return;
         RefreshDevicesUi();
         RefreshAudioState(lightweight: false);
     }
 
-    private void SpeakersProfileBtn_Click(object sender, RoutedEventArgs e)
+    private async void SpeakersProfileBtn_Click(object sender, RoutedEventArgs e)
     {
-        _audioDevices.SwitchToSpeakers();
+        int serial = ++_profileSwitchSerial;
+        RefreshDevicesUi("speakers");
+
+        await Task.Run(() => _audioDevices.SwitchToSpeakers(notify: false));
+
+        if (serial != _profileSwitchSerial) return;
         RefreshDevicesUi();
         RefreshAudioState(lightweight: false);
     }
@@ -580,21 +606,25 @@ public partial class FlyoutWindow : Window
         }
     }
 
-    private void SelectOutputDevice_Click(object sender, RoutedEventArgs e)
+    private async void SelectOutputDevice_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string id })
         {
-            _audioDevices.SetDefaultDevice(id);
+            int serial = ++_profileSwitchSerial;
+            await Task.Run(() => _audioDevices.SetDefaultDevice(id, notify: false));
+            if (serial != _profileSwitchSerial) return;
             RefreshDevicesUi();
             RefreshAudioState(lightweight: false);
         }
     }
 
-    private void SelectInputDevice_Click(object sender, RoutedEventArgs e)
+    private async void SelectInputDevice_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string id })
         {
-            _audioDevices.SetDefaultDevice(id);
+            int serial = ++_profileSwitchSerial;
+            await Task.Run(() => _audioDevices.SetDefaultDevice(id, notify: false));
+            if (serial != _profileSwitchSerial) return;
             RefreshDevicesUi();
         }
     }
@@ -628,7 +658,7 @@ public partial class FlyoutWindow : Window
                 SyncNavBtn.ToolTip = "Назад к микшеру";
                 SettingsBtnIcon.Text = "⚙";
                 SettingsBtn.ToolTip = "Настройки и бинды";
-                RefreshSyncDevices();
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, RefreshSyncDevices);
                 break;
             case "Settings":
                 HeaderTitle.Text = "Настройки";
@@ -637,7 +667,7 @@ public partial class FlyoutWindow : Window
                 SyncNavBtn.ToolTip = "Music Everywhere (две колонки сразу)";
                 SettingsBtnIcon.Text = "←";
                 SettingsBtn.ToolTip = "Назад к микшеру";
-                LoadSettingsUi();
+                LoadSettingsUi(reloadDeviceCombos: true);
                 break;
             default:
                 HeaderTitle.Text = "Микшер громкости";
@@ -675,7 +705,7 @@ public partial class FlyoutWindow : Window
         UpdateSyncTelemetryTimerState();
     }
 
-    private void LoadSettingsUi()
+    private void LoadSettingsUi(bool reloadDeviceCombos = false)
     {
         var s = _settingsService.Current;
         BindToggleBtn.Content = s.ToggleMixerHotkey.ToString();
@@ -694,23 +724,33 @@ public partial class FlyoutWindow : Window
         }
 
         bool isAcrylic = !string.Equals(s.BackdropMode, "Mica", StringComparison.OrdinalIgnoreCase);
-        AcrylicBtn.Background = new SolidColorBrush(isAcrylic ? Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
-        MicaBtn.Background = new SolidColorBrush(!isAcrylic ? Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
+        AcrylicBtn.Background = isAcrylic ? BackdropActiveBg : BackdropIdleBg;
+        MicaBtn.Background = !isAcrylic ? BackdropActiveBg : BackdropIdleBg;
 
         CopyExtPathBtn.Content = "Копировать путь к расширению";
         UpdateExtensionStatus();
-        if (_activeView == "Settings")
+        if (reloadDeviceCombos && _activeView == "Settings")
         {
-            LoadDeviceProfileCombos();
+            if (_cachedEndpointsSnapshot is { } cached)
+            {
+                ApplyDeviceProfileCombos(cached.Outputs, cached.Inputs);
+            }
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _ = LoadDeviceProfileCombosAsync());
         }
     }
 
-    private void LoadDeviceProfileCombos()
+    private async Task LoadDeviceProfileCombosAsync()
     {
-        _audioDevices.ResolveAllSlots(saveIfUpdated: true);
+        int serial = ++_deviceCombosSerial;
+        var snapshot = await Task.Run(() => _audioDevices.ResolveAndGetAllEndpoints(saveIfUpdated: true));
+        if (serial != _deviceCombosSerial || _activeView != "Settings") return;
 
-        var outputs = _audioDevices.GetAllOutputs();
-        var inputs = _audioDevices.GetAllInputs();
+        _cachedEndpointsSnapshot = snapshot;
+        ApplyDeviceProfileCombos(snapshot.Outputs, snapshot.Inputs);
+    }
+
+    private void ApplyDeviceProfileCombos(List<AudioEndpointOption> outputs, List<AudioEndpointOption> inputs)
+    {
         var profiles = _settingsService.Current.AudioProfiles;
 
         _suppressDeviceComboEvents = true;
@@ -748,13 +788,35 @@ public partial class FlyoutWindow : Window
             items.Add(new AudioEndpointOption { Id = savedId, Name = offlineLabel });
         }
 
-        combo.ItemsSource = items;
-        combo.SelectedValue = string.IsNullOrWhiteSpace(savedId) ? string.Empty : savedId;
+        if (!IsSameOptionList(combo.ItemsSource as List<AudioEndpointOption>, items))
+        {
+            combo.ItemsSource = items;
+        }
+
+        string targetId = string.IsNullOrWhiteSpace(savedId) ? string.Empty : savedId;
+        if (!string.Equals(combo.SelectedValue as string, targetId, StringComparison.Ordinal))
+        {
+            combo.SelectedValue = targetId;
+        }
+    }
+
+    private static bool IsSameOptionList(List<AudioEndpointOption>? current, List<AudioEndpointOption> next)
+    {
+        if (current is null || current.Count != next.Count) return false;
+        for (int i = 0; i < next.Count; i++)
+        {
+            if (!string.Equals(current[i].Id, next[i].Id, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(current[i].Name, next[i].Name, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void RefreshDeviceCombosBtn_Click(object sender, RoutedEventArgs e)
     {
-        LoadDeviceProfileCombos();
+        _ = LoadDeviceProfileCombosAsync();
     }
 
     private void AutoSwitchHeadsetCheck_Changed(object sender, RoutedEventArgs e)
