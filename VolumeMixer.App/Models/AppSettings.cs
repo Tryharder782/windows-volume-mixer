@@ -41,9 +41,15 @@ public sealed class HotkeyBinding
 public sealed class AudioProfilesSettings
 {
     public string? HeadsetOutputId { get; set; }
+    public string? HeadsetOutputName { get; set; }
     public string? SpeakerOutputId { get; set; }
+    public string? SpeakerOutputName { get; set; }
     public string? HeadsetMicId { get; set; }
+    public string? HeadsetMicName { get; set; }
     public string? DesktopMicId { get; set; }
+    public string? DesktopMicName { get; set; }
+    public bool AutoSwitchOnHeadsetPower { get; set; } = true;
+    public int AutoSwitchCooldownSeconds { get; set; } = 3;
     public string? ActiveProfile { get; set; } // "headset" | "speakers"
 }
 

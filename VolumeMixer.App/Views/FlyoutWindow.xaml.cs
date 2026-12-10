@@ -39,6 +39,8 @@ public partial class FlyoutWindow : Window
     private string _activeView = "Mixer";
     private string? _recordingTarget;
     private IDisposable? _outsideClickHook;
+    private int _openDropdownCount;
+    private long _lastDropdownClosedTick;
 
     public Func<bool>? OnApplyHotkeys { get; set; }
 
@@ -64,6 +66,19 @@ public partial class FlyoutWindow : Window
         AppSessionsList.ItemsSource = _appSessions;
         BrowserTabsList.ItemsSource = _browserTabs;
         InitializeSyncUi();
+        InitializeDropdownTracking();
+
+        _audioDevices.ProfileChanged += () =>
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (IsVisible)
+                {
+                    RefreshDevicesUi();
+                    RefreshAudioState(lightweight: false);
+                }
+            });
+        };
 
         _refreshTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -148,13 +163,16 @@ public partial class FlyoutWindow : Window
         Win32Interop.ShowTopmostNoActivate(this);
 
         _outsideClickHook?.Dispose();
-        _outsideClickHook = Win32Interop.InstallOutsideClickHook(this, () =>
-        {
-            if (_recordingTarget == null && !IsAnyDeviceDropdownOpen())
+        _outsideClickHook = Win32Interop.InstallOutsideClickHook(
+            this,
+            () =>
             {
-                HideAnimated();
-            }
-        });
+                if (_recordingTarget == null && !IsDropdownInteractionActive())
+                {
+                    HideAnimated();
+                }
+            },
+            shouldIgnoreClick: IsDropdownInteractionActive);
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var dur = TimeSpan.FromMilliseconds(200);
@@ -447,6 +465,43 @@ public partial class FlyoutWindow : Window
         }
     }
 
+    private void InitializeDropdownTracking()
+    {
+        System.Windows.Controls.ComboBox[] combos =
+        [
+            HeadsetOutputCombo,
+            SpeakerOutputCombo,
+            HeadsetMicCombo,
+            DesktopMicCombo,
+            SyncPcCombo,
+            SyncBtCombo,
+            SyncMicCombo,
+            SyncBusCombo,
+            SyncSafetyCombo
+        ];
+
+        foreach (var combo in combos)
+        {
+            combo.DropDownOpened += (_, _) => Interlocked.Increment(ref _openDropdownCount);
+            combo.DropDownClosed += (_, _) =>
+            {
+                Volatile.Write(ref _lastDropdownClosedTick, Environment.TickCount64);
+                int cur;
+                do
+                {
+                    cur = Volatile.Read(ref _openDropdownCount);
+                    if (cur <= 0) break;
+                }
+                while (Interlocked.CompareExchange(ref _openDropdownCount, cur - 1, cur) != cur);
+            };
+        }
+    }
+
+    private bool IsDropdownInteractionActive() =>
+        Volatile.Read(ref _openDropdownCount) > 0
+        || (Environment.TickCount64 - Volatile.Read(ref _lastDropdownClosedTick)) < 320
+        || IsAnyDeviceDropdownOpen();
+
     private bool IsAnyDeviceDropdownOpen() =>
         HeadsetOutputCombo.IsDropDownOpen
         || SpeakerOutputCombo.IsDropDownOpen
@@ -628,6 +683,15 @@ public partial class FlyoutWindow : Window
         BindActiveMuteBtn.Content = s.ActiveWindowMuteHotkey.ToString();
         BindSyncHotkeyBtn.Content = s.ToggleSyncHotkey.ToString();
         StartupSwitch.IsChecked = s.RunAtStartup;
+        _suppressDeviceComboEvents = true;
+        try
+        {
+            AutoSwitchHeadsetCheck.IsChecked = s.AudioProfiles.AutoSwitchOnHeadsetPower;
+        }
+        finally
+        {
+            _suppressDeviceComboEvents = false;
+        }
 
         bool isAcrylic = !string.Equals(s.BackdropMode, "Mica", StringComparison.OrdinalIgnoreCase);
         AcrylicBtn.Background = new SolidColorBrush(isAcrylic ? Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
@@ -643,6 +707,8 @@ public partial class FlyoutWindow : Window
 
     private void LoadDeviceProfileCombos()
     {
+        _audioDevices.ResolveAllSlots(saveIfUpdated: true);
+
         var outputs = _audioDevices.GetAllOutputs();
         var inputs = _audioDevices.GetAllInputs();
         var profiles = _settingsService.Current.AudioProfiles;
@@ -650,10 +716,10 @@ public partial class FlyoutWindow : Window
         _suppressDeviceComboEvents = true;
         try
         {
-            PopulateDeviceCombo(HeadsetOutputCombo, outputs, profiles.HeadsetOutputId);
-            PopulateDeviceCombo(SpeakerOutputCombo, outputs, profiles.SpeakerOutputId);
-            PopulateDeviceCombo(HeadsetMicCombo, inputs, profiles.HeadsetMicId);
-            PopulateDeviceCombo(DesktopMicCombo, inputs, profiles.DesktopMicId);
+            PopulateDeviceCombo(HeadsetOutputCombo, outputs, profiles.HeadsetOutputId, profiles.HeadsetOutputName);
+            PopulateDeviceCombo(SpeakerOutputCombo, outputs, profiles.SpeakerOutputId, profiles.SpeakerOutputName);
+            PopulateDeviceCombo(HeadsetMicCombo, inputs, profiles.HeadsetMicId, profiles.HeadsetMicName);
+            PopulateDeviceCombo(DesktopMicCombo, inputs, profiles.DesktopMicId, profiles.DesktopMicName);
         }
         finally
         {
@@ -661,7 +727,11 @@ public partial class FlyoutWindow : Window
         }
     }
 
-    private static void PopulateDeviceCombo(System.Windows.Controls.ComboBox combo, List<AudioEndpointOption> devices, string? savedId)
+    private static void PopulateDeviceCombo(
+        System.Windows.Controls.ComboBox combo,
+        List<AudioEndpointOption> devices,
+        string? savedId,
+        string? savedName)
     {
         var items = new List<AudioEndpointOption>(devices.Count + 2)
         {
@@ -672,7 +742,10 @@ public partial class FlyoutWindow : Window
         if (!string.IsNullOrWhiteSpace(savedId)
             && !devices.Any(d => string.Equals(d.Id, savedId, StringComparison.OrdinalIgnoreCase)))
         {
-            items.Add(new AudioEndpointOption { Id = savedId, Name = "(Устройство не подключено)" });
+            string offlineLabel = string.IsNullOrWhiteSpace(savedName)
+                ? "(Устройство не подключено)"
+                : $"{savedName} (не подключено)";
+            items.Add(new AudioEndpointOption { Id = savedId, Name = offlineLabel });
         }
 
         combo.ItemsSource = items;
@@ -684,19 +757,42 @@ public partial class FlyoutWindow : Window
         LoadDeviceProfileCombos();
     }
 
+    private void AutoSwitchHeadsetCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressDeviceComboEvents) return;
+        _settingsService.Current.AudioProfiles.AutoSwitchOnHeadsetPower = AutoSwitchHeadsetCheck.IsChecked == true;
+        _settingsService.Save();
+    }
+
     private void DeviceProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressDeviceComboEvents) return;
 
         var profiles = _settingsService.Current.AudioProfiles;
+        var selected = (sender as System.Windows.Controls.ComboBox)?.SelectedItem as AudioEndpointOption;
+        string? selectedId = NullIfEmpty(selected?.Id);
+        string? selectedName = selectedId != null ? selected?.Name : null;
+
         if (sender == HeadsetOutputCombo)
-            profiles.HeadsetOutputId = NullIfEmpty(HeadsetOutputCombo.SelectedValue as string);
+        {
+            profiles.HeadsetOutputId = selectedId;
+            profiles.HeadsetOutputName = selectedName;
+        }
         else if (sender == SpeakerOutputCombo)
-            profiles.SpeakerOutputId = NullIfEmpty(SpeakerOutputCombo.SelectedValue as string);
+        {
+            profiles.SpeakerOutputId = selectedId;
+            profiles.SpeakerOutputName = selectedName;
+        }
         else if (sender == HeadsetMicCombo)
-            profiles.HeadsetMicId = NullIfEmpty(HeadsetMicCombo.SelectedValue as string);
+        {
+            profiles.HeadsetMicId = selectedId;
+            profiles.HeadsetMicName = selectedName;
+        }
         else if (sender == DesktopMicCombo)
-            profiles.DesktopMicId = NullIfEmpty(DesktopMicCombo.SelectedValue as string);
+        {
+            profiles.DesktopMicId = selectedId;
+            profiles.DesktopMicName = selectedName;
+        }
 
         _settingsService.Save();
         RefreshDevicesUi();

@@ -1228,6 +1228,7 @@
                                 <ComboBox x:Name="SyncSafetyCombo"
                                           Grid.Column="1"
                                           Style="{StaticResource MacComboBoxStyle}"
+                                          DisplayMemberPath=""
                                           SelectionChanged="SyncSafetyCombo_SelectionChanged">
                                     <ComboBoxItem Content="15 мс" Tag="15"/>
                                     <ComboBoxItem Content="25 мс" Tag="25"/>
@@ -1597,7 +1598,24 @@
                             <ComboBox x:Name="DesktopMicCombo"
                                       Style="{StaticResource MacComboBoxStyle}"
                                       SelectedValuePath="Id"
-                                      SelectionChanged="DeviceProfileCombo_SelectionChanged"/>
+                                      SelectionChanged="DeviceProfileCombo_SelectionChanged"
+                                      Margin="0,0,0,10"/>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Авто-переключение при вкл. наушников"
+                                           FontSize="12"
+                                           VerticalAlignment="Center"
+                                           Foreground="#EBFFFFFF"/>
+                                <CheckBox x:Name="AutoSwitchHeadsetCheck"
+                                          Grid.Column="1"
+                                          Style="{StaticResource MacSwitchStyle}"
+                                          Checked="AutoSwitchHeadsetCheck_Changed"
+                                          Unchecked="AutoSwitchHeadsetCheck_Changed"/>
+                            </Grid>
                         </StackPanel>
                     </Border>
 

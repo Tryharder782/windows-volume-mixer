@@ -250,7 +250,10 @@ public static class Win32Interop
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
-    public static IDisposable InstallOutsideClickHook(Window window, Action onOutsideClick)
+    public static IDisposable InstallOutsideClickHook(
+        Window window,
+        Action onOutsideClick,
+        Func<bool>? shouldIgnoreClick = null)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
         IntPtr hookId = IntPtr.Zero;
@@ -259,6 +262,11 @@ public static class Win32Interop
         {
             if (nCode >= 0 && (wParam.ToInt32() == WM_LBUTTONDOWN || wParam.ToInt32() == WM_RBUTTONDOWN))
             {
+                if (shouldIgnoreClick?.Invoke() == true)
+                {
+                    return CallNextHookEx(hookId, nCode, wParam, lParam);
+                }
+
                 var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
                 if (GetWindowRect(hwnd, out var rect))
                 {

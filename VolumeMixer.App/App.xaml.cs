@@ -20,6 +20,7 @@ public partial class App : System.Windows.Application
     private VolumeStoreService? _volumeStore;
     private AudioService? _audioService;
     private AudioDeviceService? _audioDevices;
+    private AudioAutoSwitchService? _autoSwitchService;
     private SyncStateService? _syncState;
     private SyncDeviceManager? _syncDevices;
     private AudioSyncEngine? _syncEngine;
@@ -54,9 +55,19 @@ public partial class App : System.Windows.Application
         _volumeStore = new VolumeStoreService();
         _audioService = new AudioService(_volumeStore);
         _audioDevices = new AudioDeviceService(_settingsService);
-        _audioDevices.RestoreProfileOnStartup();
 
         _syncState = new SyncStateService();
+        string? hsOutId = _settingsService.Current.AudioProfiles.HeadsetOutputId;
+        if (!string.IsNullOrWhiteSpace(hsOutId))
+        {
+            var sp = _syncState.TryGetSpeakerProfile(hsOutId);
+            if (sp != null)
+            {
+                _audioDevices.SeedNameHintIfMissing(hsOutId, sp.LastKnownName);
+            }
+        }
+        _audioDevices.RestoreProfileOnStartup();
+
         _syncDevices = new SyncDeviceManager();
         if (_syncState.Config.Recovery.WasSwitched)
         {
@@ -70,6 +81,7 @@ public partial class App : System.Windows.Application
         _syncDevices.EnsureDefaultIsNotVirtual(_syncState.Config.PcDeviceId, out _);
 
         _syncEngine = new AudioSyncEngine(_syncDevices, _syncState);
+        _autoSwitchService = new AudioAutoSwitchService(_audioDevices, _settingsService, _syncEngine);
 
         _tabServer = new TabWebSocketServer(_settingsService.Current.WebSocketPort);
         _tabServer.Start();
@@ -174,6 +186,7 @@ public partial class App : System.Windows.Application
         _tabServer?.Dispose();
         _syncEngine?.Dispose();
         _syncDevices?.Dispose();
+        _autoSwitchService?.Dispose();
         _audioDevices?.Dispose();
         _audioService?.Dispose();
         _volumeStore?.Dispose();

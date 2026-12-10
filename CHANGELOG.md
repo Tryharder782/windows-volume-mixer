@@ -8,10 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Headset Power & Endpoint Auto-Switching (`AudioAutoSwitchService`)**: Automatically switches between **Headset** and **Speakers** audio profiles using HID vendor power reports (`HidSharp`, e.g., HyperX Cloud Stinger Core Wireless) and WASAPI endpoint connect/disconnect notifications, controlled by a toggle in **Settings**.
 - **Music Everywhere Integration (`♫` tab)**: Merged standalone dual-output WASAPI audio synchronization directly into `VolumeMixer.App` (single tray icon and process):
   - Virtual Bus loopback capture (`VB-Cable`, `AudioRelay`, `Steam Streaming Speakers`), `Direct Mirror` mode, `SyncChannelBuffer` ring buffer with PI drift compensation, `0–150%` per-speaker gain, stereo Acrylic `VuMeterControl`, `-200..+500 ms` delay control with nudge buttons, metronome, and `AcousticCalibrator` microphone chirp auto-calibration.
   - Per-Bluetooth-speaker delay/volume profile persistence (`%LocalAppData%\VolumeMixer\sync.json`) with one-time auto-migration from `%AppData%\MusicEverywhere\config.json`.
   - Global **Toggle Sync** hotkey (default `Ctrl + Alt + M`), tray menu quick-toggle & balloon feedback, and automatic WASAPI recovery on startup/exit/unhandled exception.
+
+### Fixed
+- **USB Audio Endpoint Re-Enumeration Resilience**: Saved device profiles now store both endpoint IDs and friendly names (`HeadsetOutputName`, `SpeakerOutputName`, `HeadsetMicName`, `DesktopMicName`), automatically rebinding new Windows endpoint GUIDs after USB port swaps or driver updates.
+- **Settings Dropdown & Switching Fixes**: Prevented `WH_MOUSE_LL` outside-click hook from dismissing the flyout when selecting items inside `ComboBox` popups, fixed `PolicyConfigClient` RCW lifetime and `IPolicyConfigVista` fallback, and updated `MacComboBoxStyle` rendering.
 
 ## [1.0.0] - 2026-11-27
 

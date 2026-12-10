@@ -14,24 +14,42 @@ internal static class PolicyConfigClient
         Role.Communications
     ];
 
-    public static void SetDefaultForAllRoles(string endpointId)
+    public static bool SetDefaultForAllRoles(string endpointId)
     {
-        var type = Type.GetTypeFromCLSID(PolicyConfigClientId, throwOnError: true);
-        var policyConfig = (IPolicyConfig)Activator.CreateInstance(type!)!;
+        if (string.IsNullOrWhiteSpace(endpointId)) return false;
+
         try
         {
-            foreach (var role in AllRoles)
+            var type = Type.GetTypeFromCLSID(PolicyConfigClientId, throwOnError: true)!;
+            var obj = Activator.CreateInstance(type);
+            if (obj is IPolicyConfig policyConfig)
             {
-                policyConfig.SetDefaultEndpoint(endpointId, role);
+                bool ok = true;
+                foreach (var role in AllRoles)
+                {
+                    if (policyConfig.SetDefaultEndpoint(endpointId, role) != 0)
+                        ok = false;
+                }
+                return ok;
+            }
+
+            if (obj is IPolicyConfigVista vista)
+            {
+                bool ok = true;
+                foreach (var role in AllRoles)
+                {
+                    if (vista.SetDefaultEndpoint(endpointId, role) != 0)
+                        ok = false;
+                }
+                return ok;
             }
         }
-        finally
+        catch
         {
-            if (Marshal.IsComObject(policyConfig))
-            {
-                Marshal.ReleaseComObject(policyConfig);
-            }
+            return false;
         }
+
+        return false;
     }
 
     [ComImport]
@@ -49,9 +67,31 @@ internal static class PolicyConfigClient
         void SetShareMode();
         void GetPropertyValue();
         void SetPropertyValue();
-        void SetDefaultEndpoint(
+        [PreserveSig]
+        int SetDefaultEndpoint(
             [MarshalAs(UnmanagedType.LPWStr)] string wszDeviceId,
             Role role);
         void SetEndpointVisibility();
+    }
+
+    [ComImport]
+    [Guid("568b9108-44bf-40b4-9006-86afe5b5a620")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPolicyConfigVista
+    {
+        void GetMixFormat();
+        void GetDeviceFormat();
+        void ResetDeviceFormat();
+        void SetDeviceFormat();
+        void GetProcessingPeriod();
+        void SetProcessingPeriod();
+        void GetShareMode();
+        void SetShareMode();
+        void GetPropertyValue();
+        void SetPropertyValue();
+        [PreserveSig]
+        int SetDefaultEndpoint(
+            [MarshalAs(UnmanagedType.LPWStr)] string wszDeviceId,
+            Role role);
     }
 }
