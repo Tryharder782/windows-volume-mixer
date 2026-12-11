@@ -13,6 +13,11 @@ public sealed class TrayService : IDisposable
     private readonly NotifyIcon _notifyIcon;
     private readonly Icon _trayIcon;
     private readonly ContextMenuStrip _menu;
+    private readonly ToolStripMenuItem _openMixerItem;
+    private readonly ToolStripMenuItem _openSyncItem;
+    private readonly ToolStripMenuItem _toggleSyncItem;
+    private readonly ToolStripMenuItem _settingsItem;
+    private readonly ToolStripMenuItem _exitItem;
 
     public event Action? ToggleRequested;
     public event Action? SyncRequested;
@@ -25,12 +30,20 @@ public sealed class TrayService : IDisposable
         _trayIcon = CreateSpeakerIcon();
 
         _menu = new ContextMenuStrip();
-        _menu.Items.Add("Открыть микшер", null, (_, _) => ToggleRequested?.Invoke());
-        _menu.Items.Add("Синхронизация колонок (ME)", null, (_, _) => SyncRequested?.Invoke());
-        _menu.Items.Add("Старт / Стоп синхронизации", null, (_, _) => ToggleSyncRequested?.Invoke());
-        _menu.Items.Add("Настройки и бинды", null, (_, _) => SettingsRequested?.Invoke());
+        _openMixerItem = new ToolStripMenuItem(Loc.Get("TrayOpenMixer"), null, (_, _) => ToggleRequested?.Invoke());
+        _openSyncItem = new ToolStripMenuItem(Loc.Get("TrayOpenSync"), null, (_, _) => SyncRequested?.Invoke());
+        _toggleSyncItem = new ToolStripMenuItem(Loc.Get("TrayToggleSync"), null, (_, _) => ToggleSyncRequested?.Invoke());
+        _settingsItem = new ToolStripMenuItem(Loc.Get("TraySettings"), null, (_, _) => SettingsRequested?.Invoke());
+        _exitItem = new ToolStripMenuItem(Loc.Get("TrayExit"), null, (_, _) => ExitRequested?.Invoke());
+
+        _menu.Items.Add(_openMixerItem);
+        _menu.Items.Add(_openSyncItem);
+        _menu.Items.Add(_toggleSyncItem);
+        _menu.Items.Add(_settingsItem);
         _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add("Выход", null, (_, _) => ExitRequested?.Invoke());
+        _menu.Items.Add(_exitItem);
+
+        Loc.Instance.LanguageChanged += UpdateLanguage;
 
         _notifyIcon = new NotifyIcon
         {
@@ -47,6 +60,15 @@ public sealed class TrayService : IDisposable
                 ToggleRequested?.Invoke();
             }
         };
+    }
+
+    public void UpdateLanguage()
+    {
+        _openMixerItem.Text = Loc.Get("TrayOpenMixer");
+        _openSyncItem.Text = Loc.Get("TrayOpenSync");
+        _toggleSyncItem.Text = Loc.Get("TrayToggleSync");
+        _settingsItem.Text = Loc.Get("TraySettings");
+        _exitItem.Text = Loc.Get("TrayExit");
     }
 
     private static Icon CreateSpeakerIcon()
@@ -105,6 +127,7 @@ public sealed class TrayService : IDisposable
 
     public void Dispose()
     {
+        Loc.Instance.LanguageChanged -= UpdateLanguage;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _menu.Dispose();

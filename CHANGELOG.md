@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Live Interface Language Switcher (RU / EN)**: Added an in-place **Interface language** toggle (`Русский` / `English`) in **Settings** (`Settings` -> `Language`), backed by `LocalizationService` (`Loc`) updating the Mixer, Music Everywhere Sync tab, Settings, tray context menu, and device labels without restarting.
 - **Headset Power & Endpoint Auto-Switching (`AudioAutoSwitchService`)**: Automatically switches between **Headset** and **Speakers** audio profiles using HID vendor power reports (`HidSharp`, e.g., HyperX Cloud Stinger Core Wireless) and WASAPI endpoint connect/disconnect notifications, controlled by a toggle in **Settings**.
 - **Music Everywhere Integration (`♫` tab)**: Merged standalone dual-output WASAPI audio synchronization directly into `VolumeMixer.App` (single tray icon and process):
   - Virtual Bus loopback capture (`VB-Cable`, `AudioRelay`, `Steam Streaming Speakers`), `Direct Mirror` mode, `SyncChannelBuffer` ring buffer with PI drift compensation, `0–150%` per-speaker gain, stereo Acrylic `VuMeterControl`, `-200..+500 ms` delay control with nudge buttons, metronome, and `AcousticCalibrator` microphone chirp auto-calibration.

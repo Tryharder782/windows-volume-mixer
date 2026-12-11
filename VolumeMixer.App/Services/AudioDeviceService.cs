@@ -256,7 +256,7 @@ public sealed class AudioDeviceService : IDisposable
             list.Add(new AudioEndpointOption
             {
                 Id = Profiles.HeadsetOutputId,
-                Name = "🎧 Наушники",
+                Name = Loc.Get("OptHeadset"),
                 IsDefault = string.Equals(Profiles.HeadsetOutputId, defaultId, StringComparison.OrdinalIgnoreCase)
             });
         }
@@ -266,7 +266,7 @@ public sealed class AudioDeviceService : IDisposable
             list.Add(new AudioEndpointOption
             {
                 Id = Profiles.SpeakerOutputId,
-                Name = "🔊 Спикеры",
+                Name = Loc.Get("OptSpeakers"),
                 IsDefault = string.Equals(Profiles.SpeakerOutputId, defaultId, StringComparison.OrdinalIgnoreCase)
             });
         }
@@ -284,7 +284,7 @@ public sealed class AudioDeviceService : IDisposable
             list.Add(new AudioEndpointOption
             {
                 Id = Profiles.HeadsetMicId,
-                Name = "🎧 Микрофон наушников",
+                Name = Loc.Get("OptHeadsetMic"),
                 IsDefault = string.Equals(Profiles.HeadsetMicId, defaultId, StringComparison.OrdinalIgnoreCase)
             });
         }
@@ -294,7 +294,7 @@ public sealed class AudioDeviceService : IDisposable
             list.Add(new AudioEndpointOption
             {
                 Id = Profiles.DesktopMicId,
-                Name = "🎙 Настольный микрофон",
+                Name = Loc.Get("OptDesktopMic"),
                 IsDefault = string.Equals(Profiles.DesktopMicId, defaultId, StringComparison.OrdinalIgnoreCase)
             });
         }

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using VolumeMixer.Services;
 using VolumeMixer.Sync;
 using Color = System.Windows.Media.Color;
 
@@ -53,6 +54,7 @@ public partial class FlyoutWindow
             ApplyDirectMirrorUiState();
             RefreshSyncDevices();
             UpdateSyncRunningUiState(_syncEngine.IsRunning);
+            SyncCalibrateText.Text = Loc.Get("CalibrateBtn");
         }
         finally
         {
@@ -188,7 +190,7 @@ public partial class FlyoutWindow
             UpdateHandsFreeAlert(selectedBt);
             if (!_syncEngine.IsRunning)
             {
-                SyncBtBadge.Text = selectedBt?.IsOffline == true ? "Отключена" : "Ожидание";
+                SyncBtBadge.Text = selectedBt?.IsOffline == true ? Loc.Get("BadgeOffline") : Loc.Get("BadgeIdle");
             }
 
             bool changed = false;
@@ -224,7 +226,7 @@ public partial class FlyoutWindow
         if (_syncEngine.IsRunning)
         {
             StopSyncAndUpdateUi();
-            feedbackMessage = "Синхронизация остановлена";
+            feedbackMessage = Loc.Get("SyncBalloonStopped");
             return true;
         }
 
@@ -232,8 +234,8 @@ public partial class FlyoutWindow
 
         bool started = StartSyncFromUi(out string? err);
         feedbackMessage = started
-            ? "Музыка запущена на колонки ПК и Bluetooth"
-            : (err ?? "Не удалось запустить синхронизацию");
+            ? Loc.Get("SyncBalloonStarted")
+            : (err ?? Loc.Get("SyncStartFail"));
         return started;
     }
 
@@ -260,8 +262,8 @@ public partial class FlyoutWindow
 
         if (bt is null || bt.IsOffline)
         {
-            string offlineName = bt?.FriendlyName ?? "Bluetooth-колонка";
-            error = $"Колонка «{offlineName}» сейчас отключена. Включите её по Bluetooth и повторите запуск.";
+            string offlineName = bt?.FriendlyName ?? "Bluetooth";
+            error = Loc.Format("BtOfflineErrFmt", offlineName);
             ShowSyncAlert(error);
             return false;
         }
@@ -283,7 +285,7 @@ public partial class FlyoutWindow
 
         if (!_syncEngine.TryStart(opts, out error))
         {
-            ShowSyncAlert(error ?? "Не удалось запустить синхронизацию.");
+            ShowSyncAlert(error ?? Loc.Get("SyncStartFail"));
             return false;
         }
 
@@ -305,21 +307,22 @@ public partial class FlyoutWindow
 
         if (running)
         {
-            SyncStartStopText.Text = "■ Стоп";
+            SyncStartStopText.Text = Loc.Get("SyncStop");
             SyncStartStopBtn.Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A));
         }
         else
         {
-            SyncStartStopText.Text = "▶ Старт";
+            SyncStartStopText.Text = Loc.Get("SyncStart");
             SyncStartStopBtn.Background = new SolidColorBrush(Color.FromRgb(0x0A, 0x84, 0xFF));
             SyncVuInput.Reset();
             SyncVuPc.Reset();
             SyncVuBt.Reset();
             SyncStatusDot.Fill = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
-            SyncStatusText.Text = "Остановлено";
-            SyncTelemetryText.Text = "Нажмите Старт для одновременного вывода";
-            SyncPcBadge.Text = "Ожидание";
-            SyncBtBadge.Text = "Ожидание";
+            SyncStatusText.Text = Loc.Get("SyncStopped");
+            SyncTelemetryText.Text = Loc.Get("SyncIdleSubtitle");
+            SyncPcBadge.Text = Loc.Get("BadgeIdle");
+            var bt = SyncBtCombo.SelectedItem as AudioDeviceInfo;
+            SyncBtBadge.Text = bt?.IsOffline == true ? Loc.Get("BadgeOffline") : Loc.Get("BadgeIdle");
         }
 
         SyncPcCombo.IsEnabled = !running;
@@ -329,6 +332,18 @@ public partial class FlyoutWindow
         SyncAutoSwitchCheck.IsEnabled = !running;
 
         UpdateSyncTelemetryTimerState();
+    }
+
+    public void RefreshSyncDynamicTexts()
+    {
+        UpdateSyncRunningUiState(_syncEngine.IsRunning);
+        UpdateSyncDelayLabels(SyncDelaySlider.Value);
+        if (_calibrationCts is null)
+        {
+            SyncCalibrateText.Text = Loc.Get("CalibrateBtn");
+        }
+        UpdateVirtualBusHint(SyncBusCombo.SelectedItem as AudioDeviceInfo, SyncBusCombo.Items.Count > 0);
+        UpdateHandsFreeAlert(SyncBtCombo.SelectedItem as AudioDeviceInfo);
     }
 
     private void SyncTelemetryTimer_Tick(object? sender, EventArgs e)
@@ -357,30 +372,35 @@ public partial class FlyoutWindow
         if (t.BtState == RenderWorkerState.Reconnecting || t.PcState == RenderWorkerState.Reconnecting)
         {
             SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
-            SyncStatusText.Text = "Переподключение...";
+            SyncStatusText.Text = Loc.Get("SyncReconnecting");
         }
         else if (t.DirectMirrorMode)
         {
             SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
-            SyncStatusText.Text = "Работает • Direct Mirror";
+            SyncStatusText.Text = Loc.Get("SyncRunningMirror");
         }
         else
         {
             SyncStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58));
-            SyncStatusText.Text = "Работает • Синхронно";
+            SyncStatusText.Text = Loc.Get("SyncRunningSynced");
         }
 
         long underruns = t.PcUnderruns + t.BtUnderruns;
-        SyncTelemetryText.Text = $"{t.CaptureSampleRate / 1000.0:0.#} кГц  •  ПК {t.PcLatencyMs:0} мс  •  BT {t.BtLatencyMs:0} мс  •  xruns {underruns}";
+        SyncTelemetryText.Text = Loc.Format(
+            "SyncTelemetryFmt",
+            $"{t.CaptureSampleRate / 1000.0:0.#}",
+            $"{t.PcLatencyMs:0}",
+            $"{t.BtLatencyMs:0}",
+            underruns);
     }
 
     private static string FormatWorkerBadge(RenderWorkerState state, double delayMs) => state switch
     {
-        RenderWorkerState.Running => delayMs > 0 ? $"Активно (+{delayMs:0} мс)" : "Активно",
-        RenderWorkerState.Starting => "Запуск...",
-        RenderWorkerState.Reconnecting => "Переподкл...",
-        RenderWorkerState.Error => "Ошибка",
-        _ => "Ожидание"
+        RenderWorkerState.Running => delayMs > 0 ? Loc.Format("BadgeActiveDelay", $"{delayMs:0}") : Loc.Get("BadgeActive"),
+        RenderWorkerState.Starting => Loc.Get("BadgeStarting"),
+        RenderWorkerState.Reconnecting => Loc.Get("BadgeReconnecting"),
+        RenderWorkerState.Error => Loc.Get("BadgeError"),
+        _ => Loc.Get("BadgeIdle")
     };
 
     private void SyncDelaySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -411,19 +431,20 @@ public partial class FlyoutWindow
     private void UpdateSyncDelayLabels(double offsetMs)
     {
         int rounded = (int)Math.Round(offsetMs);
-        SyncDelayReadout.Text = rounded >= 0 ? $"+{rounded} мс" : $"{rounded} мс";
+        string unit = Loc.IsEnglish ? "ms" : "мс";
+        SyncDelayReadout.Text = rounded >= 0 ? $"+{rounded} {unit}" : $"{rounded} {unit}";
 
         if (SyncDirectMirrorCheck?.IsChecked == true)
         {
-            SyncDelayExplain.Text = "Direct Mirror: без компенсации задержки шины";
+            SyncDelayExplain.Text = Loc.Get("DelayMirror");
             return;
         }
 
         SyncDelayExplain.Text = rounded switch
         {
-            > 0 => $"ПК ждёт Bluetooth на {rounded} мс",
-            < 0 => $"Bluetooth ждёт ПК на {-rounded} мс",
-            _ => "Нулевое смещение задержки"
+            > 0 => Loc.Format("DelayPcWaits", rounded),
+            < 0 => Loc.Format("DelayBtWaits", -rounded),
+            _ => Loc.Get("DelayZero")
         };
     }
 
@@ -598,17 +619,17 @@ public partial class FlyoutWindow
 
         if (pc is null || bt is null || bt.IsOffline)
         {
-            ShowSyncAlert("Выберите активные колонки ПК и Bluetooth-колонку перед замером.");
+            ShowSyncAlert(Loc.Get("CalibNeedSpeakers"));
             return;
         }
         if (string.Equals(pc.Id, bt.Id, StringComparison.OrdinalIgnoreCase))
         {
-            ShowSyncAlert("Колонки ПК и Bluetooth-колонка должны быть разными устройствами.");
+            ShowSyncAlert(Loc.Get("CalibNeedDifferent"));
             return;
         }
         if (mic is null)
         {
-            ShowSyncAlert("Выберите микрофон для авто-замера.");
+            ShowSyncAlert(Loc.Get("CalibNeedMic"));
             return;
         }
 
@@ -619,11 +640,11 @@ public partial class FlyoutWindow
         }
 
         _calibrationCts = new CancellationTokenSource();
-        SyncCalibrateText.Text = "✕ Отменить замер";
+        SyncCalibrateText.Text = Loc.Get("CalibrateCancel");
         SyncStartStopBtn.IsEnabled = false;
         SyncCalibrationStatus.Visibility = Visibility.Visible;
         SyncCalibrationStatus.Foreground = new SolidColorBrush(Color.FromRgb(0x5A, 0xC8, 0xFA));
-        SyncCalibrationStatus.Text = "Запуск акустического замера...";
+        SyncCalibrationStatus.Text = Loc.Get("CalibStarting");
 
         try
         {
@@ -637,7 +658,7 @@ public partial class FlyoutWindow
             if (result.Success)
             {
                 SyncCalibrationStatus.Foreground = new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58));
-                SyncCalibrationStatus.Text = $"✓ {result.Message} (установлено)";
+                SyncCalibrationStatus.Text = Loc.Format("CalibSuccessFmt", result.Message);
                 SyncDelaySlider.Value = result.OffsetMs;
                 SaveCurrentSyncSpeakerProfile();
             }
@@ -650,13 +671,13 @@ public partial class FlyoutWindow
         catch (Exception ex)
         {
             SyncCalibrationStatus.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x45, 0x3A));
-            SyncCalibrationStatus.Text = $"Ошибка калибровки: {ex.Message}";
+            SyncCalibrationStatus.Text = Loc.Format("CalibErrorFmt", ex.Message);
         }
         finally
         {
             _calibrationCts.Dispose();
             _calibrationCts = null;
-            SyncCalibrateText.Text = "🎙 Авто-замер задержки";
+            SyncCalibrateText.Text = Loc.Get("CalibrateBtn");
             SyncStartStopBtn.IsEnabled = true;
 
             if (wasRunning)
@@ -679,11 +700,11 @@ public partial class FlyoutWindow
         string? selectedPcId = (SyncPcCombo.SelectedItem as AudioDeviceInfo)?.Id ?? _syncState.Config.PcDeviceId;
         if (_syncDevices.ForceRestoreToPhysicalSpeakers(selectedPcId, preferRealtekHdaFirst: true, out string? restoredName, out string? err))
         {
-            ShowSyncAlert($"Синхронизация остановлена. Вывод сброшен на: «{restoredName}».");
+            ShowSyncAlert(Loc.Format("ResetSuccessFmt", restoredName ?? string.Empty));
         }
         else
         {
-            ShowSyncAlert(err ?? "Синхронизация остановлена, но не удалось автоматически переключить выход.");
+            ShowSyncAlert(err ?? Loc.Get("ResetFailed"));
         }
     }
 
@@ -734,12 +755,12 @@ public partial class FlyoutWindow
     {
         if (!hasAnyBus || bus is null)
         {
-            SyncBusStatusText.Text = "Виртуальная шина не найдена. Используйте режим Direct Mirror или установите VB-Cable.";
+            SyncBusStatusText.Text = Loc.Get("BusMissing");
             SyncBusStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
         }
         else
         {
-            SyncBusStatusText.Text = $"Активная шина: {bus.FriendlyName}";
+            SyncBusStatusText.Text = Loc.Format("BusActiveFmt", bus.FriendlyName);
             SyncBusStatusText.Foreground = new SolidColorBrush(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
         }
     }
@@ -748,7 +769,7 @@ public partial class FlyoutWindow
     {
         if (bt?.Category == AudioDeviceCategory.BluetoothHandsFree)
         {
-            ShowSyncAlert($"Выбран профиль «{bt.FriendlyName}» (Hands-Free AG). Для музыки выберите «Stereo».");
+            ShowSyncAlert(Loc.Format("HandsFreeWarnFmt", bt.FriendlyName));
         }
         else if (SyncAlertBanner.Visibility == Visibility.Visible &&
                  SyncAlertText.Text.Contains("Hands-Free AG", StringComparison.Ordinal))

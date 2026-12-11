@@ -52,6 +52,7 @@ public partial class App : System.Windows.Application
         SessionEnding += OnSessionEnding;
 
         _settingsService = new SettingsService();
+        Loc.Instance.SetLanguage(_settingsService.Current.Language);
         _volumeStore = new VolumeStoreService();
         _audioService = new AudioService(_volumeStore);
         _audioDevices = new AudioDeviceService(_settingsService);

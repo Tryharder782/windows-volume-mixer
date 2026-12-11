@@ -33,7 +33,7 @@ public sealed class AudioService : IDisposable
         remove => _mediaControl.MetadataUpdated -= value;
     }
 
-    public string DeviceName { get; private set; } = "Динамики";
+    public string DeviceName { get; private set; } = Loc.Get("SpeakersDefaultName");
     public double MasterVolume { get; private set; } = 100;
     public bool MasterMuted { get; private set; }
 
@@ -100,7 +100,7 @@ public sealed class AudioService : IDisposable
                 }
                 else
                 {
-                    displayName = "Системные звуки";
+                    displayName = Loc.Get("SystemSoundsName");
                 }
 
                 if (string.IsNullOrWhiteSpace(displayName))

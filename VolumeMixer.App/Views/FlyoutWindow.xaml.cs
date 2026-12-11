@@ -577,7 +577,7 @@ public partial class FlyoutWindow : Window
     private void DevicesDrawerBtn_Click(object sender, RoutedEventArgs e)
     {
         _devicesDrawerOpen = !_devicesDrawerOpen;
-        DevicesDrawerBtn.Content = _devicesDrawerOpen ? "Раздельно ▴" : "Раздельно ▾";
+        DevicesDrawerBtn.Content = Loc.Get(_devicesDrawerOpen ? "SplitExpanded" : "SplitCollapsed");
 
         if (_devicesDrawerOpen)
         {
@@ -652,30 +652,30 @@ public partial class FlyoutWindow : Window
         switch (targetView)
         {
             case "Sync":
-                HeaderTitle.Text = "Music Everywhere";
-                HeaderSubtitle.Text = "Синхронизация ПК + Bluetooth";
+                HeaderTitle.Text = Loc.Get("HeaderSyncTitle");
+                HeaderSubtitle.Text = Loc.Get("HeaderSyncSub");
                 SyncNavIcon.Text = "←";
-                SyncNavBtn.ToolTip = "Назад к микшеру";
+                SyncNavBtn.ToolTip = Loc.Get("TooltipBackToMixer");
                 SettingsBtnIcon.Text = "⚙";
-                SettingsBtn.ToolTip = "Настройки и бинды";
+                SettingsBtn.ToolTip = Loc.Get("TooltipSettingsBtn");
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, RefreshSyncDevices);
                 break;
             case "Settings":
-                HeaderTitle.Text = "Настройки";
-                HeaderSubtitle.Text = "Горячие клавиши и система";
+                HeaderTitle.Text = Loc.Get("HeaderSettingsTitle");
+                HeaderSubtitle.Text = Loc.Get("HeaderSettingsSub");
                 SyncNavIcon.Text = "♫";
-                SyncNavBtn.ToolTip = "Music Everywhere (две колонки сразу)";
+                SyncNavBtn.ToolTip = Loc.Get("TooltipSyncBtn");
                 SettingsBtnIcon.Text = "←";
-                SettingsBtn.ToolTip = "Назад к микшеру";
+                SettingsBtn.ToolTip = Loc.Get("TooltipBackToMixer");
                 LoadSettingsUi(reloadDeviceCombos: true);
                 break;
             default:
-                HeaderTitle.Text = "Микшер громкости";
+                HeaderTitle.Text = Loc.Get("HeaderMixerTitle");
                 HeaderSubtitle.Text = _audioService.DeviceName;
                 SyncNavIcon.Text = "♫";
-                SyncNavBtn.ToolTip = "Music Everywhere (две колонки сразу)";
+                SyncNavBtn.ToolTip = Loc.Get("TooltipSyncBtn");
                 SettingsBtnIcon.Text = "⚙";
-                SettingsBtn.ToolTip = "Настройки и бинды";
+                SettingsBtn.ToolTip = Loc.Get("TooltipSettingsBtn");
                 break;
         }
 
@@ -723,11 +723,19 @@ public partial class FlyoutWindow : Window
             _suppressDeviceComboEvents = false;
         }
 
+        bool isEn = Loc.IsEnglish;
+        LangRuBtn.Background = !isEn ? BackdropActiveBg : BackdropIdleBg;
+        LangEnBtn.Background = isEn ? BackdropActiveBg : BackdropIdleBg;
+
         bool isAcrylic = !string.Equals(s.BackdropMode, "Mica", StringComparison.OrdinalIgnoreCase);
         AcrylicBtn.Background = isAcrylic ? BackdropActiveBg : BackdropIdleBg;
         MicaBtn.Background = !isAcrylic ? BackdropActiveBg : BackdropIdleBg;
 
-        CopyExtPathBtn.Content = "Копировать путь к расширению";
+        if (_recordingTarget == null)
+        {
+            BindHintText.Text = Loc.Get("BindHintDefault");
+        }
+        CopyExtPathBtn.Content = Loc.Get("CopyExtPath");
         UpdateExtensionStatus();
         if (reloadDeviceCombos && _activeView == "Settings")
         {
@@ -775,7 +783,7 @@ public partial class FlyoutWindow : Window
     {
         var items = new List<AudioEndpointOption>(devices.Count + 2)
         {
-            new() { Id = string.Empty, Name = "— Не выбрано —" }
+            new() { Id = string.Empty, Name = Loc.Get("ComboNone") }
         };
         items.AddRange(devices);
 
@@ -783,8 +791,8 @@ public partial class FlyoutWindow : Window
             && !devices.Any(d => string.Equals(d.Id, savedId, StringComparison.OrdinalIgnoreCase)))
         {
             string offlineLabel = string.IsNullOrWhiteSpace(savedName)
-                ? "(Устройство не подключено)"
-                : $"{savedName} (не подключено)";
+                ? Loc.Get("ComboOfflineUnknown")
+                : Loc.Format("ComboOfflineNamedFmt", savedName);
             items.Add(new AudioEndpointOption { Id = savedId, Name = offlineLabel });
         }
 
@@ -868,12 +876,12 @@ public partial class FlyoutWindow : Window
         if (_tabServer.HasConnectedClients)
         {
             ExtStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0x30, 0xD1, 0x58));
-            ExtStatusText.Text = "Подключено";
+            ExtStatusText.Text = Loc.Get("ExtConnected");
         }
         else
         {
             ExtStatusDot.Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0x9F, 0x0A));
-            ExtStatusText.Text = "Ожидание браузера";
+            ExtStatusText.Text = Loc.Get("ExtWaiting");
         }
     }
 
@@ -883,8 +891,8 @@ public partial class FlyoutWindow : Window
 
         LoadSettingsUi();
         _recordingTarget = target;
-        btn.Content = "Нажмите клавиши...";
-        BindHintText.Text = "Нажмите комбинацию клавиш (Esc для отмены)";
+        btn.Content = Loc.Get("PressKeys");
+        BindHintText.Text = Loc.Get("BindHintRecording");
         Win32Interop.SetNoActivateStyle(this, false);
         Activate();
     }
@@ -901,6 +909,28 @@ public partial class FlyoutWindow : Window
         _settingsService.Save();
         OnApplyHotkeys?.Invoke();
         LoadSettingsUi();
+    }
+
+    private void LanguageBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string lang }) return;
+        _settingsService.Current.Language = lang;
+        _settingsService.Save();
+        Loc.Instance.SetLanguage(lang);
+
+        if (_activeView == "Settings")
+        {
+            HeaderTitle.Text = Loc.Get("HeaderSettingsTitle");
+            HeaderSubtitle.Text = Loc.Get("HeaderSettingsSub");
+            SyncNavBtn.ToolTip = Loc.Get("TooltipSyncBtn");
+            SettingsBtn.ToolTip = Loc.Get("TooltipBackToMixer");
+        }
+
+        DevicesDrawerBtn.Content = Loc.Get(_devicesDrawerOpen ? "SplitExpanded" : "SplitCollapsed");
+        RefreshDevicesUi();
+        RefreshAudioState(lightweight: true);
+        RefreshSyncDynamicTexts();
+        LoadSettingsUi(reloadDeviceCombos: true);
     }
 
     private void BackdropBtn_Click(object sender, RoutedEventArgs e)
@@ -926,11 +956,11 @@ public partial class FlyoutWindow : Window
         if (extDir != null)
         {
             Clipboard.SetText(extDir);
-            CopyExtPathBtn.Content = "Путь скопирован!";
+            CopyExtPathBtn.Content = Loc.Get("CopyExtCopied");
         }
         else
         {
-            CopyExtPathBtn.Content = "Папка VolumeMixer.Extension не найдена";
+            CopyExtPathBtn.Content = Loc.Get("CopyExtMissing");
         }
     }
 
@@ -967,7 +997,7 @@ public partial class FlyoutWindow : Window
             {
                 _recordingTarget = null;
                 Win32Interop.SetNoActivateStyle(this, true);
-                BindHintText.Text = "Нажмите на кнопку и выберите комбинацию клавиш";
+                BindHintText.Text = Loc.Get("BindHintDefault");
                 LoadSettingsUi();
                 return;
             }
@@ -987,7 +1017,7 @@ public partial class FlyoutWindow : Window
             bool isFunctionKey = key >= Key.F1 && key <= Key.F24;
             if (mods == 0 && !isFunctionKey)
             {
-                BindHintText.Text = "Добавьте Ctrl, Alt или Shift (или выберите F1-F12)";
+                BindHintText.Text = Loc.Get("BindHintNeedModifier");
                 return;
             }
 
@@ -1008,8 +1038,8 @@ public partial class FlyoutWindow : Window
             _settingsService.Save();
             bool registered = OnApplyHotkeys?.Invoke() ?? true;
             BindHintText.Text = registered
-                ? "Нажмите на кнопку и выберите комбинацию клавиш"
-                : "Конфликт: комбинация занята другой программой";
+                ? Loc.Get("BindHintDefault")
+                : Loc.Get("BindHintConflict");
             LoadSettingsUi();
             return;
         }

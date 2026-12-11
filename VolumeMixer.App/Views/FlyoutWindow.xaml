@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:controls="clr-namespace:VolumeMixer.Controls"
+        xmlns:svc="clr-namespace:VolumeMixer.Services"
         Title="Volume Mixer"
         Width="360"
         Height="520"
@@ -139,7 +140,7 @@
                         <Button Style="{StaticResource TransportButtonStyle}"
                                 IsEnabled="{Binding CanPrev}"
                                 Click="PrevTrackBtn_Click"
-                                ToolTip="Назад">
+                                ToolTip="{Binding [TooltipPrev], Source={x:Static svc:Loc.Instance}}">
                             <Path Width="13" Height="13"
                                   Fill="#F5FFFFFF"
                                   Stretch="Uniform"
@@ -155,7 +156,7 @@
                         <Button Style="{StaticResource TransportButtonStyle}"
                                 IsEnabled="{Binding CanNext}"
                                 Click="NextTrackBtn_Click"
-                                ToolTip="Вперёд">
+                                ToolTip="{Binding [TooltipNext], Source={x:Static svc:Loc.Instance}}">
                             <Path Width="13" Height="13"
                                   Fill="#F5FFFFFF"
                                   Stretch="Uniform"
@@ -273,7 +274,7 @@
                         <TextBlock x:Name="SettingsBtnIcon" Text="⚙" FontSize="13" Margin="0,-1,0,0"/>
                     </Button>
                     <Button Style="{StaticResource IconButtonStyle}"
-                            ToolTip="Скрыть (Esc)"
+                            ToolTip="{Binding [TooltipCloseBtn], Source={x:Static svc:Loc.Instance}}"
                             Click="CloseBtn_Click">
                         <TextBlock Text="✕" FontSize="11"/>
                     </Button>
@@ -316,7 +317,7 @@
                             </ToggleButton>
 
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock Text="Общий звук"
+                                <TextBlock Text="{Binding [MasterVolume], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12.5"
                                            FontWeight="SemiBold"
                                            Foreground="#F2FFFFFF"
@@ -356,11 +357,11 @@
                                         Foreground="#F0FFFFFF"
                                         Background="#14FFFFFF"
                                         Cursor="Hand"
-                                        ToolTip="Переключить выход и микрофон на наушники">
+                                        ToolTip="{Binding [TooltipSwitchHeadset], Source={x:Static svc:Loc.Instance}}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
-                                                <TextBlock Text="🎧 Наушники"/>
+                                                <TextBlock Text="{Binding [BtnHeadset], Source={x:Static svc:Loc.Instance}}"/>
                                             </Border>
                                         </ControlTemplate>
                                     </Button.Template>
@@ -372,11 +373,11 @@
                                         Foreground="#F0FFFFFF"
                                         Background="#14FFFFFF"
                                         Cursor="Hand"
-                                        ToolTip="Переключить выход на спикеры и настольный микрофон">
+                                        ToolTip="{Binding [TooltipSwitchSpeakers], Source={x:Static svc:Loc.Instance}}">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
-                                                <TextBlock Text="🔊 Спикеры"/>
+                                                <TextBlock Text="{Binding [BtnSpeakers], Source={x:Static svc:Loc.Instance}}"/>
                                             </Border>
                                         </ControlTemplate>
                                     </Button.Template>
@@ -385,14 +386,14 @@
 
                             <Button x:Name="DevicesDrawerBtn"
                                     Grid.Column="1"
-                                    Content="Раздельно ▾"
+                                    Content="{Binding [SplitCollapsed], Source={x:Static svc:Loc.Instance}}"
                                     Click="DevicesDrawerBtn_Click"
                                     Padding="8,4"
                                     FontSize="11"
                                     Foreground="#CCFFFFFF"
                                     Background="#12FFFFFF"
                                     Cursor="Hand"
-                                    ToolTip="Переключить выход и микрофон по отдельности">
+                                    ToolTip="{Binding [TooltipSplit], Source={x:Static svc:Loc.Instance}}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
@@ -416,7 +417,7 @@
 
                             <!-- Output column -->
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="ВЫХОД"
+                                <TextBlock Text="{Binding [SectionOutput], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="9.5"
                                            FontWeight="SemiBold"
                                            Foreground="#75FFFFFF"
@@ -473,7 +474,7 @@
 
                             <!-- Input column -->
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="МИКРОФОН"
+                                <TextBlock Text="{Binding [SectionMic], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="9.5"
                                            FontWeight="SemiBold"
                                            Foreground="#75FFFFFF"
@@ -538,7 +539,7 @@
                     <StackPanel>
                         <!-- Browser Tabs Section -->
                         <StackPanel x:Name="TabsSection" Visibility="Collapsed" Margin="0,0,0,10">
-                            <TextBlock Text="ВКЛАДКИ БРАУЗЕРА"
+                            <TextBlock Text="{Binding [SectionBrowserTabs], Source={x:Static svc:Loc.Instance}}"
                                        FontSize="10"
                                        FontWeight="SemiBold"
                                        Foreground="#7AFFFFFF"
@@ -564,7 +565,7 @@
                                                     <ToggleButton Grid.Column="0"
                                                                   Style="{StaticResource MuteToggleStyle}"
                                                                   IsChecked="{Binding IsMuted, Mode=TwoWay}"
-                                                                  ToolTip="Вкл/Выкл звук"
+                                                                  ToolTip="{Binding [TooltipMute], Source={x:Static svc:Loc.Instance}}"
                                                                   VerticalAlignment="Center"
                                                                   Margin="0,0,6,0">
                                                         <Grid Width="18" Height="18">
@@ -636,7 +637,7 @@
                                                                 Margin="4,0,0,0"
                                                                 Visibility="{Binding CanControlPlayback, Converter={StaticResource BoolToVis}}"
                                                                 Click="ExpandMediaBtn_Click"
-                                                                ToolTip="Управление плеером">
+                                                                ToolTip="{Binding [TooltipMediaControls], Source={x:Static svc:Loc.Instance}}">
                                                             <TextBlock Text="{Binding ExpandGlyph}" FontSize="10"/>
                                                         </Button>
                                                     </StackPanel>
@@ -652,7 +653,7 @@
                         </StackPanel>
 
                         <!-- Applications Section -->
-                        <TextBlock Text="ПРИЛОЖЕНИЯ"
+                        <TextBlock Text="{Binding [SectionApps], Source={x:Static svc:Loc.Instance}}"
                                    FontSize="10"
                                    FontWeight="SemiBold"
                                    Foreground="#7AFFFFFF"
@@ -679,7 +680,7 @@
                                                 <ToggleButton Grid.Column="0"
                                                               Style="{StaticResource MuteToggleStyle}"
                                                               IsChecked="{Binding IsMuted, Mode=TwoWay}"
-                                                              ToolTip="Вкл/Выкл звук"
+                                                              ToolTip="{Binding [TooltipMute], Source={x:Static svc:Loc.Instance}}"
                                                               VerticalAlignment="Center"
                                                               Margin="0,0,6,0">
                                                     <Grid Width="18" Height="18">
@@ -754,7 +755,7 @@
                         </ItemsControl>
 
                         <TextBlock x:Name="EmptyAppsText"
-                                   Text="Нет активных аудиосессий"
+                                   Text="{Binding [EmptyApps], Source={x:Static svc:Loc.Instance}}"
                                    FontSize="12"
                                    Foreground="#66FFFFFF"
                                    HorizontalAlignment="Center"
@@ -798,7 +799,7 @@
                                     Style="{StaticResource IconButtonStyle}"
                                     Width="20" Height="20"
                                     Margin="6,0,0,0"
-                                    ToolTip="Скрыть">
+                                    ToolTip="{Binding [TooltipCloseBtn], Source={x:Static svc:Loc.Instance}}">
                                 <TextBlock Text="✕" FontSize="9"/>
                             </Button>
                         </Grid>
@@ -845,7 +846,7 @@
                                             Width="26" Height="26"
                                             Margin="0,0,6,0"
                                             Click="SyncRefreshBtn_Click"
-                                            ToolTip="Обновить список аудиоустройств">
+                                            ToolTip="{Binding [TooltipSyncRefresh], Source={x:Static svc:Loc.Instance}}">
                                         <TextBlock Text="↻" FontSize="12"/>
                                     </Button>
                                     <Button x:Name="SyncStartStopBtn"
@@ -887,7 +888,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="🔊 КОЛОНКИ ПК"
+                                <TextBlock Text="{Binding [SyncPcHeader], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="10"
                                            FontWeight="SemiBold"
                                            Foreground="#88FFFFFF"
@@ -962,7 +963,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="🔵 BLUETOOTH-КОЛОНКА"
+                                <TextBlock Text="{Binding [SyncBtHeader], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="10"
                                            FontWeight="SemiBold"
                                            Foreground="#88FFFFFF"
@@ -1037,7 +1038,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="⏱ СИНХРОНИЗАЦИЯ ЗАДЕРЖКИ"
+                                <TextBlock Text="{Binding [DelayHeader], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="10"
                                            FontWeight="SemiBold"
                                            Foreground="#88FFFFFF"
@@ -1090,7 +1091,7 @@
                                 </Button>
                             </UniformGrid>
 
-                            <TextBlock Text="Микрофон для авто-замера" FontSize="10.5" Foreground="#A0FFFFFF" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding [MicCalibLabel], Source={x:Static svc:Loc.Instance}}" FontSize="10.5" Foreground="#A0FFFFFF" Margin="0,0,0,4"/>
                             <ComboBox x:Name="SyncMicCombo"
                                       Style="{StaticResource MacComboBoxStyle}"
                                       DisplayMemberPath="DisplayLabel"
@@ -1130,7 +1131,7 @@
                                               Foreground="#E8FFFFFF"
                                               Background="#18FFFFFF"
                                               Cursor="Hand"
-                                              ToolTip="Тестовый клик каждые 500 мс на оба выхода">
+                                              ToolTip="{Binding [MetronomeTooltip], Source={x:Static svc:Loc.Instance}}">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
                                             <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
@@ -1143,7 +1144,7 @@
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
-                                    <TextBlock Text="🥁 Клик"/>
+                                    <TextBlock Text="{Binding [MetronomeBtn], Source={x:Static svc:Loc.Instance}}"/>
                                 </ToggleButton>
                             </Grid>
 
@@ -1164,13 +1165,13 @@
                             Padding="11,9"
                             Margin="0,0,0,4">
                         <StackPanel>
-                            <TextBlock Text="МАРШРУТИЗАЦИЯ И ЗАЩИТА"
+                            <TextBlock Text="{Binding [RoutingHeader], Source={x:Static svc:Loc.Instance}}"
                                        FontSize="10"
                                        FontWeight="SemiBold"
                                        Foreground="#88FFFFFF"
                                        Margin="0,0,0,6"/>
 
-                            <TextBlock Text="Виртуальная аудиошина (Virtual Bus)" FontSize="10.5" Foreground="#A0FFFFFF" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding [VirtualBusLabel], Source={x:Static svc:Loc.Instance}}" FontSize="10.5" Foreground="#A0FFFFFF" Margin="0,0,0,4"/>
                             <ComboBox x:Name="SyncBusCombo"
                                       Style="{StaticResource MacComboBoxStyle}"
                                       DisplayMemberPath="DisplayLabel"
@@ -1189,7 +1190,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Авто-переключение вывода на шину"
+                                <TextBlock Text="{Binding [AutoSwitchBus], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1205,7 +1206,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Direct Mirror (без шины и задержки)"
+                                <TextBlock Text="{Binding [DirectMirrorMode], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1221,7 +1222,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="110"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Запасной буфер"
+                                <TextBlock Text="{Binding [SafetyBuffer], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1230,10 +1231,10 @@
                                           Style="{StaticResource MacComboBoxStyle}"
                                           DisplayMemberPath=""
                                           SelectionChanged="SyncSafetyCombo_SelectionChanged">
-                                    <ComboBoxItem Content="15 мс" Tag="15"/>
-                                    <ComboBoxItem Content="25 мс" Tag="25"/>
-                                    <ComboBoxItem Content="40 мс" Tag="40"/>
-                                    <ComboBoxItem Content="65 мс" Tag="65"/>
+                                    <ComboBoxItem Content="{Binding [Ms15], Source={x:Static svc:Loc.Instance}}" Tag="15"/>
+                                    <ComboBoxItem Content="{Binding [Ms25], Source={x:Static svc:Loc.Instance}}" Tag="25"/>
+                                    <ComboBoxItem Content="{Binding [Ms40], Source={x:Static svc:Loc.Instance}}" Tag="40"/>
+                                    <ComboBoxItem Content="{Binding [Ms65], Source={x:Static svc:Loc.Instance}}" Tag="65"/>
                                 </ComboBox>
                             </Grid>
 
@@ -1255,7 +1256,7 @@
                                         </Border>
                                     </ControlTemplate>
                                 </Button.Template>
-                                <TextBlock Text="🔧 Сбросить звук на колонки ПК"/>
+                                <TextBlock Text="{Binding [ResetAudioBtn], Source={x:Static svc:Loc.Instance}}"/>
                             </Button>
                         </StackPanel>
                     </Border>
@@ -1280,7 +1281,7 @@
                             Padding="12,10"
                             Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="ГОРЯЧИЕ КЛАВИШИ"
+                            <TextBlock Text="{Binding [HotkeysHeader], Source={x:Static svc:Loc.Instance}}"
                                        FontSize="10"
                                        FontWeight="SemiBold"
                                        Foreground="#7AFFFFFF"
@@ -1292,7 +1293,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Вызов микшера"
+                                <TextBlock Text="{Binding [HotkeyToggleMixer], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12.5"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1328,7 +1329,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Мут общего звука"
+                                <TextBlock Text="{Binding [HotkeyMasterMute], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12.5"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1361,7 +1362,7 @@
                                         Style="{StaticResource IconButtonStyle}"
                                         Width="24" Height="24"
                                         Margin="4,0,0,0"
-                                        ToolTip="Очистить">
+                                        ToolTip="{Binding [TooltipClear], Source={x:Static svc:Loc.Instance}}">
                                     <TextBlock Text="✕" FontSize="9"/>
                                 </Button>
                             </Grid>
@@ -1373,7 +1374,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Мут активного окна"
+                                <TextBlock Text="{Binding [HotkeyActiveMute], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12.5"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1406,7 +1407,7 @@
                                         Style="{StaticResource IconButtonStyle}"
                                         Width="24" Height="24"
                                         Margin="4,0,0,0"
-                                        ToolTip="Очистить">
+                                        ToolTip="{Binding [TooltipClear], Source={x:Static svc:Loc.Instance}}">
                                     <TextBlock Text="✕" FontSize="9"/>
                                 </Button>
                             </Grid>
@@ -1418,7 +1419,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Старт / стоп ME"
+                                <TextBlock Text="{Binding [HotkeyToggleSync], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12.5"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1451,7 +1452,7 @@
                                         Style="{StaticResource IconButtonStyle}"
                                         Width="24" Height="24"
                                         Margin="4,0,0,0"
-                                        ToolTip="Очистить">
+                                        ToolTip="{Binding [TooltipClear], Source={x:Static svc:Loc.Instance}}">
                                     <TextBlock Text="✕" FontSize="9"/>
                                 </Button>
                             </Grid>
@@ -1472,7 +1473,7 @@
                             Padding="12,10"
                             Margin="0,0,0,10">
                         <StackPanel>
-                            <TextBlock Text="СИСТЕМА И СТИЛЬ"
+                            <TextBlock Text="{Binding [SystemHeader], Source={x:Static svc:Loc.Instance}}"
                                        FontSize="10"
                                        FontWeight="SemiBold"
                                        Foreground="#7AFFFFFF"
@@ -1483,7 +1484,57 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Эффект прозрачности"
+                                <TextBlock Text="{Binding [LanguageLabel], Source={x:Static svc:Loc.Instance}}"
+                                           FontSize="12.5"
+                                           VerticalAlignment="Center"
+                                           Foreground="#EBFFFFFF"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button x:Name="LangRuBtn"
+                                            Content="Русский"
+                                            Click="LanguageBtn_Click"
+                                            Tag="ru"
+                                            Padding="9,4"
+                                            FontSize="11"
+                                            Margin="0,0,4,0"
+                                            Cursor="Hand"
+                                            Foreground="#F0FFFFFF"
+                                            Background="#2AFFFFFF"
+                                            BorderThickness="0">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                    <Button x:Name="LangEnBtn"
+                                            Content="English"
+                                            Click="LanguageBtn_Click"
+                                            Tag="en"
+                                            Padding="9,4"
+                                            FontSize="11"
+                                            Cursor="Hand"
+                                            Foreground="#F0FFFFFF"
+                                            Background="#12FFFFFF"
+                                            BorderThickness="0">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding [BackdropLabel], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12.5"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1533,7 +1584,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Автозапуск с Windows"
+                                <TextBlock Text="{Binding [StartupLabel], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12.5"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1559,7 +1610,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="ПРОФИЛИ АУДИОУСТРОЙСТВ"
+                                <TextBlock Text="{Binding [ProfilesHeader], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="10"
                                            FontWeight="SemiBold"
                                            Foreground="#7AFFFFFF"
@@ -1568,33 +1619,33 @@
                                         Style="{StaticResource IconButtonStyle}"
                                         Width="22" Height="22"
                                         Click="RefreshDeviceCombosBtn_Click"
-                                        ToolTip="Обновить список устройств">
+                                        ToolTip="{Binding [TooltipRefreshDevices], Source={x:Static svc:Loc.Instance}}">
                                     <TextBlock Text="↻" FontSize="11"/>
                                 </Button>
                             </Grid>
 
-                            <TextBlock Text="🎧 Выход (Наушники)" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding [ProfileHeadsetOut], Source={x:Static svc:Loc.Instance}}" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
                             <ComboBox x:Name="HeadsetOutputCombo"
                                       Style="{StaticResource MacComboBoxStyle}"
                                       SelectedValuePath="Id"
                                       SelectionChanged="DeviceProfileCombo_SelectionChanged"
                                       Margin="0,0,0,8"/>
 
-                            <TextBlock Text="🔊 Выход (Спикеры)" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding [ProfileSpeakersOut], Source={x:Static svc:Loc.Instance}}" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
                             <ComboBox x:Name="SpeakerOutputCombo"
                                       Style="{StaticResource MacComboBoxStyle}"
                                       SelectedValuePath="Id"
                                       SelectionChanged="DeviceProfileCombo_SelectionChanged"
                                       Margin="0,0,0,8"/>
 
-                            <TextBlock Text="🎧 Вход (Микрофон наушников)" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding [ProfileHeadsetMic], Source={x:Static svc:Loc.Instance}}" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
                             <ComboBox x:Name="HeadsetMicCombo"
                                       Style="{StaticResource MacComboBoxStyle}"
                                       SelectedValuePath="Id"
                                       SelectionChanged="DeviceProfileCombo_SelectionChanged"
                                       Margin="0,0,0,8"/>
 
-                            <TextBlock Text="🎙 Вход (Настольный микрофон)" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
+                            <TextBlock Text="{Binding [ProfileDesktopMic], Source={x:Static svc:Loc.Instance}}" FontSize="11" Foreground="#B8FFFFFF" Margin="0,0,0,4"/>
                             <ComboBox x:Name="DesktopMicCombo"
                                       Style="{StaticResource MacComboBoxStyle}"
                                       SelectedValuePath="Id"
@@ -1606,7 +1657,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Авто-переключение при вкл. наушников"
+                                <TextBlock Text="{Binding [AutoSwitchHeadset], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="12"
                                            VerticalAlignment="Center"
                                            Foreground="#EBFFFFFF"/>
@@ -1631,25 +1682,25 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="РАСШИРЕНИЕ БРАУЗЕРА"
+                                <TextBlock Text="{Binding [ExtensionHeader], Source={x:Static svc:Loc.Instance}}"
                                            FontSize="10"
                                            FontWeight="SemiBold"
                                            Foreground="#7AFFFFFF"
                                            VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse x:Name="ExtStatusDot" Width="7" Height="7" Fill="#FFFF9F0A" Margin="0,0,5,0"/>
-                                    <TextBlock x:Name="ExtStatusText" Text="Ожидание" FontSize="10.5" Foreground="#B8FFFFFF"/>
+                                    <TextBlock x:Name="ExtStatusText" Text="{Binding [ExtWaitingShort], Source={x:Static svc:Loc.Instance}}" FontSize="10.5" Foreground="#B8FFFFFF"/>
                                 </StackPanel>
                             </Grid>
 
-                            <TextBlock Text="Для громкости отдельных вкладок установите папку VolumeMixer.Extension в режиме разработчика (chrome://extensions)."
+                            <TextBlock Text="{Binding [ExtDesc], Source={x:Static svc:Loc.Instance}}"
                                        FontSize="11"
                                        Foreground="#88FFFFFF"
                                        TextWrapping="Wrap"
                                        Margin="0,0,0,8"/>
 
                             <Button x:Name="CopyExtPathBtn"
-                                    Content="Копировать путь к расширению"
+                                    Content="{Binding [CopyExtPath], Source={x:Static svc:Loc.Instance}}"
                                     Click="CopyExtPathBtn_Click"
                                     Padding="10,6"
                                     FontSize="11.5"

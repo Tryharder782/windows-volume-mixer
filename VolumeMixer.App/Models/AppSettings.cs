@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using VolumeMixer.Services;
 
 namespace VolumeMixer.Models;
 
@@ -12,7 +13,7 @@ public sealed class HotkeyBinding
 
     public override string ToString()
     {
-        if (IsEmpty) return "Не назначено";
+        if (IsEmpty) return Loc.Get("NotSet");
 
         var parts = new List<string>();
         if ((Modifiers & 2) != 0) parts.Add("Ctrl");
@@ -69,6 +70,7 @@ public sealed class AppSettings
         VirtualKey = 0x4D  // M
     };
 
+    public string Language { get; set; } = "ru"; // "ru" or "en"
     public string BackdropMode { get; set; } = "Acrylic"; // "Acrylic" or "Mica"
     public bool RunAtStartup { get; set; } = false;
     public int WebSocketPort { get; set; } = 49152;
